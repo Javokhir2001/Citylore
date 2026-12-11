@@ -11,7 +11,7 @@
 
 | # | Requirement | Our plan | Status |
 |---|---|---|---|
-| 1 | **Agent Toolkit proof** — proof the Amplify skill was installed in the AWS Agent Toolkit and used to build the app | `aws agent-toolkit add-skill --skill-name aws-amplify` (installs into Claude Code) **before writing the first line of app code**; capture install + usage evidence; reference it in the article and README | ☐ |
+| 1 | **Agent Toolkit proof** — proof the Amplify skill was installed in the AWS Agent Toolkit and used to build the app | `aws agent-toolkit add-skill --skill-name aws-amplify` (installs into Claude Code) **before writing the first line of app code**; evidence plan in **§1.4** (install capture, skill-loaded proof, BUILDLOG.md, article/README narrative) | ☐ |
 | 2 | **Amplify deployment** — web app deployed on AWS Amplify, built on the Amplify **free tier** | **Amplify Gen 3** ("the new AWS Amplify"): managed Postgres backend + hosting, Basic ($0) plan. Free-plan traps (7-day backend pause) handled in `08-cost-ops.md` §1 | ☐ |
 | 3 | **Live app** — per the Terms: *"live and publicly reachable by judges **and the AI scoring system**"*; *"Apps that are not live do not move on to judging"* | Public landing page at the root (no login wall), demo credentials in the README, `main` frozen from Jan 14, daily smoke-test through judging | ☐ |
 | 4 | **GitHub repo** with app code and README — **public, OSI license** (§1.1) | This repo, **AGPL-3.0** (OSI-approved; chosen deliberately for the business — see §1.3), public before submission; README with quickstart, architecture diagram, screenshots, demo credentials | ☐ |
@@ -48,6 +48,7 @@ The Terms require the app be *"live and publicly reachable by judges and the AI 
 - A **visible banner** on demo sessions: "Shared demo account — others may see what you post here; don't upload personal photos."
 - A **daily reset job** wipes demo conversations, uploads, and ledgers back to the seeded state, so judges mostly meet a clean account and cross-visitor exposure is bounded to one day of demo traffic.
 - No session tokens or reusable secrets in the README — only the login pair for accounts designed to be public.
+- This is a **shared sandbox, honestly labeled — not isolation**: within a day, visitors can see (and could copy) each other's demo activity and spend the shared balance; the reset bounds, it does not prevent. Acceptance checks before exposing the mode — restriction enforcement in grants/handlers (not hidden UI), verification that the **managed-auth account surface** (password/email change, deletion, recovery) can't let a visitor disable the shared identity, a reset protocol that coordinates with in-flight operations, and the upload-point warning — live in `07-security.md` §1.1.
 
 **Deliberately not done:** anonymous access to live inference during judging — an unauthenticated Bedrock endpoint while 2,500 participants browse each other's projects is an open wallet (`07-security.md` §2). Public anonymous map *browsing* stays a deferred product tradeoff (`01-product.md` §4.3). We also do not tailor to an assumed scorer implementation — the tiers are good product surface regardless (`§3.4` note).
 
@@ -55,10 +56,24 @@ The Terms require the app be *"live and publicly reachable by judges and the AI 
 
 Decision: **AGPL-3.0** for the public submission repo. Rationale and rules of the road:
 - The license binds *recipients*, not the copyright owner — the author can develop privately, relicense future versions, and sell proprietary licenses at any time. The published snapshot stays open forever for whoever copied it; that's the irreversible part.
-- AGPL's network-source clause (§13): whoever runs a **modified** version as a network-interactive service must **offer the Corresponding Source to that service's users**. It is the standard commercial-open-source deterrent and fully OSI-approved — but it is narrower than "competitors must publish everything": unmodified hosting triggers only the same source offer, and enforcement is on us. Not legal advice; read the actual license text for decisions that depend on it.
+- AGPL's network-source clause (§13): whoever runs a **modified** version as a network-interactive service must **offer the Corresponding Source to that service's users**. It is the standard commercial-open-source deterrent and fully OSI-approved — but it is narrower than "competitors must publish everything": §13 attaches to *modified* versions (merely running unmodified code is not conveying and carries no §13 obligation), and enforcement is on us. Not legal advice; the license text itself governs — read it for any decision that depends on it.
 - **No outside contributions** are merged into the public repo without a CLA (otherwise future relicensing needs every contributor's consent). Easiest MVP policy: issues welcome, PRs closed with thanks.
 - **Content ≠ code:** stories, photos, and real catalog data are *not* under AGPL. The repo carries only a small demo seed set with a notice that both reserves rights and permits use ("seed content may be used to run and evaluate this software; all other CityLore content rights reserved" — a blanket all-rights-reserved would contradict shipping runnable seed data). Real catalog, user data, secrets: never in the repo.
 - Post-competition: keep the repo public through the judging window and winner announcement (week of Feb 22), then **archive it** with a "development continues privately" note and move on in a private repo.
+
+### 1.4 Agent Toolkit evidence plan (requirement #1 — evidence is generated, never reconstructed)
+
+The rules say *install the Agent Toolkit with the Amplify skill and use it to build the application* but prescribe no proof format, so we over-document cheaply. Everything below is captured **as it happens**, starting with the very first W1 command — a usage trail cannot be credibly backfilled:
+
+| Evidence | How captured | Where it surfaces |
+|---|---|---|
+| Install moment | Screenshot + saved text output of `aws agent-toolkit add-skill --skill-name aws-amplify` and the skill listing afterwards, with toolkit/skill versions and date (redact AWS account ID and any personal paths/emails) | `docs/evidence/` in the repo; one screenshot in the article |
+| Skill actually loaded by the agent | Claude Code's available-skills listing showing `aws-amplify`, and a transcript excerpt of the first scaffolding turn where the skill's guidance is followed | `docs/evidence/`; quoted in the article's "how it was built" section |
+| Continuous usage | `BUILDLOG.md` — short dated entries written during the build: "used the Amplify skill to scaffold / generate `amplify.jsonc` / write migration / fix deploy error X", each tied to the commit hash it produced | Repo root; linked from README |
+| Corroborating timeline | Git history whose commits align with the build log and with Amplify deployment history (the app existing on Gen 3, deployed via the CLI the skill drives, is itself corroboration) | Repo + live app |
+| The narrative | README "How this was built" subsection (agent = Claude Code, toolkit + skill versions, what the skill contributed) and the article's required build-overview section (a) | README + Builder Center article |
+
+House rules: evidence shows real usage only — no staged re-runs presented as the original, no fabricated transcripts; screenshots are scrubbed of account IDs, emails, and tokens before committing; the skill's *own files* are not committed to our repo (it's AWS's distribution — we reference versions, not vendor their content).
 
 ## 2. Judging gates & timeline
 
@@ -91,7 +106,7 @@ The novel bit to lead with: **geo-filtered multimodal recognition** — an index
 ### 3.3 Usefulness & impact
 *"Solves a real problem for real people in its category."*
 
-The pitch: solo travelers and layover tourists don't book group tours — CityLore turns any 3-hour gap into a self-paced guided tour. Commercial potential is explicit: the **credit system is the monetization**, live in the demo, not a slide.
+The pitch: solo travelers and layover tourists don't book group tours — CityLore turns free hours **in the city center** into a self-paced guided tour (the layover is the hook; the MVP enriches the time in the city, it does not plan the airport-to-city logistics — `01-product.md` §2). Commercial potential is explicit: the **credit system is the monetization**, live in the demo, not a slide.
 
 ### 3.4 Creativity & storytelling
 *"How clearly the article and demo video explain the idea, the build, and what you learned."*

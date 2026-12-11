@@ -16,11 +16,13 @@ Store: **Amplify Gen 3 managed PostgreSQL 17** with **PostGIS** (geo) and **pgve
 
   | Function (public) | Execute granted to | Subject comes from |
   |---|---|---|
-  | `begin_ai_operation(action, idem_key)` | `authenticated` | `auth.uid()` |
-  | `ensure_profile()`, `demo_topup()` | `authenticated` | `auth.uid()` (checks deletion tombstone first) |
+  | `begin_ai_operation(subject, action, idem_key, fingerprint)` | `service_role` only — **server-only; browsers cannot call admission** | explicit parameter, session-validated by the route |
+  | `ensure_profile()`, `demo_topup()` | `authenticated` | `auth.uid()` (per-subject lock + deletion-tombstone check first, §2.6) |
   | `finalize_ai_operation(op_id, new_status, result_msg)` | `service_role` only | op row itself |
   | `refund_ai_operation(op_id)` | `service_role` only | derived from the locked op row |
   | `sweep_stale_operations()`, `recompute_balance(subject)` | `service_role` only | explicit parameter |
+
+  Admission is deliberately **not** browser-callable: every AI operation already flows through a route handler (the model call is server-side), so there is no legitimate direct-client path — and admission needs the route-computed payload fingerprint (§2.2), which a client could otherwise fabricate. The route validates the session, resolves and authorizes the inputs, computes the fingerprint, then calls `begin_ai_operation` privileged with the session-derived subject.
 
   Every function: `security definer`, **empty `search_path`** (`set search_path = ''`), **fully schema-qualified names** (`app.ai_operations`, `public.profiles`…), `revoke all from public` then the single grant above. `security definer` is privilege escalation — these four disciplines are each mandatory, per function.
 
@@ -59,10 +61,10 @@ create table app.deleted_subjects (
   subject text primary key,
   requested_at timestamptz not null default now(),
   state text not null default 'draining' check (state in ('draining','cleaned','done')),
-  cleanup_manifest jsonb not null default '{}'   -- S3 keys etc., captured before cascade
+  cleanup_manifest jsonb not null default '{}'   -- (key, version_id) pairs etc., captured before cascade
 );
 ```
-`ensure_profile()` and `begin_ai_operation()` **check this table first** and refuse tombstoned subjects — deletion cannot race bootstrap back to life (`07-security.md` §5).
+A tombstone check alone is not an exclusion boundary — a request could pass its check just before deletion commits. Every lifecycle-sensitive transaction therefore checks this table **under the per-subject lock** (§2.6), which deletion also takes before writing the tombstone (`07-security.md` §5).
 
 ### cities / pois / poi_photos
 ```sql
@@ -129,6 +131,7 @@ create table public.messages (
   poi_name_snapshot text,
   photo_s3_key text, audio_s3_key text,
   operation_id uuid references app.ai_operations(id) on delete set null,
+    -- valid: app.ai_operations is created first (migration-order note below)
   created_at timestamptz not null default now(),
   foreign key (conversation_id, owner_id)
     references public.conversations (id, owner_id) on delete cascade
@@ -144,11 +147,11 @@ create table app.ai_operations (
   owner_id text not null references public.profiles(id) on delete cascade,
   action text not null,
   idempotency_key text not null,
-  payload_fingerprint text not null,      -- SERVER-computed canonical hash (see §2.2); never null
+  payload_fingerprint text not null,      -- ROUTE-computed canonical hash (see §2.2); never null
   credits_charged int not null,
   status text not null default 'pending' check
     (status in ('pending','succeeded','failed','refunded')),
-  result_message_id uuid unique references public.messages(id) on delete set null,
+  -- result_message_id is added AFTER public.messages exists — see the migration-order note below
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (owner_id, idempotency_key)
@@ -171,7 +174,22 @@ create index credit_entries_owner_idx on public.credit_entries (owner_id, create
 create table app.action_prices (
   action text primary key, credits int not null check (credits > 0)
 );
+insert into app.action_prices (action, credits) values
+  ('chat_message', 1), ('photo_id', 2), ('narration', 1);
+-- seed ships IN the migration (values mirror 01-product.md §4.3) — without it,
+-- every admission on a fresh database fails with UNKNOWN_ACTION.
 ```
+
+**Migration-order note (`messages` ⇄ `ai_operations` reference each other — neither complete CREATE can precede the other):** the migration creates `app.ai_operations` *without* `result_message_id`, then `public.messages` (whose `operation_id` FK now has its target), then closes the cycle:
+
+```sql
+alter table app.ai_operations
+  add column result_message_id uuid unique
+  references public.messages(id) on delete set null;
+```
+
+**Acceptance test: the full migration chain + price seed runs on an empty database**, not only against an already-populated dev database.
+
 RLS: owner `select` on `credit_entries`; ledger and operations are written **only** inside the §2 functions. (`ai_operations` lives in `app`; the owner-visible operation status surface is `GET /api/operations/…`, §2.4.)
 
 ### files (user uploads)
@@ -193,63 +211,68 @@ Rows inserted only by the upload route (privileged, subject validated). A files 
 
 ## 2. Money: the durable-operation contract
 
-### 2.1 `public.begin_ai_operation(p_action, p_idem_key)` — race-correct version
+### 2.1 `public.begin_ai_operation(p_subject, p_action, p_idem_key, p_fingerprint)` — race-correct version
 
-Order of operations matters: **tombstone check → price lookup → lock the wallet row → replay lookup under the lock → insert (with conflict arbitration) → debit.** Locking before the replay lookup closes the race where two concurrent requests with the same new key both see "no operation"; the unique-violation handler covers the remaining window.
+Server-only (§0): the route hands in the session-derived subject and the fingerprint it computed from the resolved inputs — the function now actually *receives* what it compares, instead of pretending to derive it. Order of operations: **per-subject lock → tombstone check → price lookup → lock the wallet row → replay lookup under the locks → insert → debit.**
 
 ```sql
-create function public.begin_ai_operation(p_action text, p_idem_key text)
+create function public.begin_ai_operation(
+  p_subject text, p_action text, p_idem_key text, p_fingerprint text)
 returns table (operation_id uuid, status text, balance int, replay boolean)
 language plpgsql security definer set search_path = '' as $$
-declare v_uid text; v_price int; v_fp text; v_op app.ai_operations; v_bal int;
+declare v_price int; v_op app.ai_operations; v_bal int;
 begin
-  v_uid := auth.uid();
-  if v_uid is null then raise exception 'NOT_AUTHENTICATED'; end if;
-  if exists (select 1 from app.deleted_subjects d where d.subject = v_uid)
+  if p_subject is null or p_action is null
+     or p_idem_key is null or p_fingerprint is null
+    then raise exception 'INVALID_ARGUMENTS'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_subject, 42));  -- §2.6
+  if exists (select 1 from app.deleted_subjects d where d.subject = p_subject)
     then raise exception 'ACCOUNT_DELETING'; end if;
   select credits into v_price from app.action_prices where action = p_action;
   if not found then raise exception 'UNKNOWN_ACTION'; end if;
-  v_fp := app.canonical_fingerprint(p_action, v_uid, p_idem_key); -- §2.2
 
   select credit_balance into v_bal from public.profiles
-    where id = v_uid for update;                       -- LOCK FIRST
+    where id = p_subject for update;                   -- wallet lock
   if not found then raise exception 'NO_PROFILE'; end if;
 
   select * into v_op from app.ai_operations
-    where owner_id = v_uid and idempotency_key = p_idem_key;
+    where owner_id = p_subject and idempotency_key = p_idem_key;
   if found then
-    if v_op.action <> p_action or v_op.payload_fingerprint <> v_fp
+    if v_op.action <> p_action or v_op.payload_fingerprint <> p_fingerprint
       then raise exception 'IDEMPOTENCY_KEY_REUSED'; end if;
     return query select v_op.id, v_op.status, v_bal, true; return;
   end if;
 
   if v_bal < v_price then raise exception 'INSUFFICIENT_CREDITS'; end if;
-  begin
-    insert into app.ai_operations (owner_id, action, idempotency_key,
-      payload_fingerprint, credits_charged)
-      values (v_uid, p_action, p_idem_key, v_fp, v_price)
-      returning * into v_op;
-  exception when unique_violation then
-    -- lost a race we couldn't see (e.g., other partition of the lock): replay path
-    select * into strict v_op from app.ai_operations
-      where owner_id = v_uid and idempotency_key = p_idem_key;
-    return query select v_op.id, v_op.status, v_bal, true; return;
-  end;
+  insert into app.ai_operations (owner_id, action, idempotency_key,
+    payload_fingerprint, credits_charged)
+    values (p_subject, p_action, p_idem_key, p_fingerprint, v_price)
+    returning * into v_op;
   insert into public.credit_entries (id, owner_id, delta, reason, operation_id)
-    values ('OP#' || v_op.id, v_uid, -v_price, p_action, v_op.id);
+    values ('OP#' || v_op.id, p_subject, -v_price, p_action, v_op.id);
   update public.profiles set credit_balance = credit_balance - v_price
-    where id = v_uid returning credit_balance into v_bal;
+    where id = p_subject returning credit_balance into v_bal;
   return query select v_op.id, 'pending'::text, v_bal, false;
 end $$;
-revoke all on function public.begin_ai_operation(text, text) from public;
-grant execute on function public.begin_ai_operation(text, text) to authenticated;
+revoke all on function public.begin_ai_operation(text, text, text, text) from public;
+grant execute on function public.begin_ai_operation(text, text, text, text) to service_role;
 ```
 
-**Required test (not just sequential retry): two simultaneous requests with the same fresh key — exactly one debit commits, and the loser receives the replay response, not an error.**
+No `unique_violation` fallback: the per-subject advisory lock serializes **every** inserter of a subject's operations (this function is the only insert path into `app.ai_operations`, and the lifecycle writers — bootstrap, deletion — take the same lock; finalize/refund only mutate existing rows under the op-row lock), so a concurrent same-key request waits and then finds the row in the ordinary replay branch. The `unique (owner_id, idempotency_key)` constraint remains as a pure invariant backstop — if it ever fires, that's a protocol bug to surface, not a case to paper over with a weaker replay path.
 
-### 2.2 Canonical fingerprint — server-computed, never client-supplied
+**Required tests:** (a) two simultaneous requests, same fresh key — exactly one debit commits, the loser gets the replay response, not an error; (b) same owner + key + action but **different chat text / different file version** → `IDEMPOTENCY_KEY_REUSED`, no second charge.
 
-`app.canonical_fingerprint` = hash over (action, owner, and the immutable inputs the route resolved: fileId+s3_version_id for identify, conversationId+message text hash for chat, messageId+voice+lang for narrate). The *route* passes resolved inputs; the client sends only its idempotency key. Same key + different action or payload → `IDEMPOTENCY_KEY_REUSED`, never silent reuse.
+### 2.2 Canonical fingerprint — route-computed, with a real data path
+
+The **route** computes `p_fingerprint` after validating the session and resolving/authorizing the inputs; the client sends only its idempotency key and raw payload. Per action, the fingerprint is a hash over exactly these immutable resolved inputs:
+
+| Action | Fingerprint inputs |
+|---|---|
+| `chat_message` | `conversation_id` + sha-256 of the message text (+ coords presence flag, not values) |
+| `photo_id` | `file_id` + pinned `s3_version_id` (§5) |
+| `narration` | `message_id` + voice + language + engine |
+
+The fingerprint is a **consistency tool, not authorization**: authorization is the route's session validation and ownership checks (file owner, conversation owner) *before* `begin_ai_operation` is called. Same key + different action or payload → `IDEMPOTENCY_KEY_REUSED`, never silent reuse.
 
 ### 2.3 Operation state machine — execution ownership and arbitration
 
@@ -273,7 +296,15 @@ All transitions are **conditional single-statement updates** that arbitrate atom
 
 ### 2.5 Bootstrap helpers
 
-`public.ensure_profile()` / `public.demo_topup()` (granted to `authenticated`, subject = `auth.uid()`, tombstone-checked): one transaction; balance update conditioned on the deterministic ledger insert actually inserting (`on conflict do nothing` + `if found`). Privileged admin variants (`service_role`) take an explicit, route-validated subject parameter — a SigV4 caller has no `auth.uid()`.
+`public.ensure_profile()` / `public.demo_topup()` (granted to `authenticated`, subject = `auth.uid()`): one transaction that **first takes the §2.6 per-subject lock, then checks the tombstone**; balance update conditioned on the deterministic ledger insert actually inserting (`on conflict do nothing` + `if found`). Privileged admin variants (`service_role`) take an explicit, route-validated subject parameter — a SigV4 caller has no `auth.uid()`.
+
+### 2.6 Per-subject serialization (one protocol for money, bootstrap, uploads, deletion)
+
+Wallet-row locking can't serialize bootstrap or deletion — the profile row may not exist yet (or is about to stop existing), and you cannot lock an absent row. The uniform rule: **every transaction that admits work for, bootstraps, creates upload metadata for, or deletes a subject first takes `pg_advisory_xact_lock(hashtextextended(subject, 42))`**, then reads lifecycle state (tombstone, profile) under that lock. Deletion takes the same lock to write the tombstone, so the racy interleaving — request passes its tombstone check, deletion commits, request then creates untracked post-delete state — cannot happen: one of the two strictly precedes the other.
+
+What the lock does *not* cover, handled explicitly in the deletion workflow (`07-security.md` §5): work already in flight when the tombstone lands (drained via operation reconciliation) and already-issued presigned PUTs (they expire ≤ 5 min; cleanup waits out the expiry window, then **re-scans the subject's S3 prefix** before declaring cleanup complete, rather than trusting the manifest snapshot alone).
+
+**Required test:** the interleaving where an ordinary request passes admission just before deletion commits — it must either complete inside the drained pre-delete set or be rejected, never create untracked post-delete state.
 
 ## 3. Geo + vector: recognition ranks POIs, not photos
 
@@ -299,8 +330,8 @@ limit 5;
 |---|---|---|
 | Map POIs / near-me | Data API select on `pois` / nearby route | user token (RLS) |
 | My balance, ledger, conversations, messages, files | Data API selects | user token (RLS) |
-| Begin AI operation / bootstrap | `public.*` RPCs | user token (`auth.uid()`) |
-| Finalize/refund/sweep, recognition query, message insert | route code + `service_role` functions | privileged — route validates, passes explicit subject |
+| Bootstrap (`ensure_profile`, `demo_topup`) | `public.*` RPCs | user token (`auth.uid()`) |
+| Begin/finalize/refund/sweep, recognition query, message insert | route code + `service_role` functions | privileged — route validates session, computes fingerprint, passes explicit subject |
 | Operation status | `GET /api/operations/{key}` | session-validated owner |
 | Admin catalog CRUD | Data API (admin RLS); side-effectful ops via `/api/admin/*` | user token / privileged |
 
@@ -316,6 +347,12 @@ limit 5;
 1. Presigned PUTs are signed with **`If-None-Match: *`** (S3 conditional writes), so a second PUT to the same key fails instead of replacing the object; expiry ≤ 5 min.
 2. **Bucket versioning is on**; at validation the route records the landed object's `version_id` + `etag` on the files row, and **inference reads exactly that version** — even a successful overwrite cannot change the bytes already validated.
 3. Size/type/pixel verification happens against that pinned version (`07-security.md` §4). Conflict on PUT → client retries via a *new* upload (new key).
+
+**Versioning changes what "delete" means — the lifecycle model must say so honestly:**
+- A plain DELETE in a versioned bucket creates a **delete marker**; the stored bytes remain as a noncurrent version. Likewise, current-version lifecycle expiration only makes objects noncurrent.
+- Therefore: **erasure = delete the specific versions** (`DeleteObject` with `VersionId`, needing `s3:DeleteObjectVersion` — verified against the deployment role in the W1 upload spike, not assumed), and cleanup manifests record `(key, version_id)` pairs, not bare keys.
+- Bucket lifecycle rules (Pulumi-owned): current-version expiration at 30 days on `uploads/`, **noncurrent-version expiration** (7 days after becoming noncurrent) bucket-wide, and expired-delete-marker cleanup.
+- Truthful retention statement: user photo bytes are gone when *all versions* are removed — ~30 + 7 days via lifecycle for the undeleted, promptly via version-aware deletion on account deletion — and database exports/backups still follow their own retention (`08-cost-ops.md` §5).
 
 ## 6. Seed data
 

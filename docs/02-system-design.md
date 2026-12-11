@@ -40,8 +40,8 @@ flowchart TB
     Client -->|user token — RLS enforced| DATAAPI --> PG
     MAP --> LOC
     Client --> Routes
-    Routes -->|user token — RLS enforced<br/>begin_ai_operation| DATAAPI
-    Routes -->|service_role — BYPASSES RLS:<br/>route must validate ownership itself| DATAAPI
+    Routes -->|user token — RLS enforced<br/>reads, bootstrap RPCs| DATAAPI
+    Routes -->|service_role — BYPASSES RLS:<br/>begin/finalize/refund + privileged SQL —<br/>route must validate session+ownership itself| DATAAPI
     CHATR -->|Converse stream| BR
     IDR -->|Titan embed, then vision| BR
     NARR -.-> POLLY
@@ -76,7 +76,7 @@ flowchart TB
 The arrows in the diagram show dependencies; **this is the execution order**, and it is the same for chat, identify, and narrate:
 
 1. **Validate** the session and every referenced resource (conversation/file ownership — explicitly, since this path may run privileged).
-2. **Begin the durable operation**: `public.begin_ai_operation(action, idempotencyKey)` as the user (the fingerprint is computed server-side from the resolved inputs — the Data API exposes only `public` functions, so this is the one money RPC in `public`; internals live in the private `app` schema, `03-data-model.md` §0). One transaction creates/reuses the operation and reserves credits from the server-side price list; also reserves against the **global provider budget** (`08-cost-ops.md` §3). Replay → the existing operation's state returns (fresh-`pending` creator alone owns provider execution — state machine in `03` §2.3); insufficient balance → typed 402, **no model call ever starts**.
+2. **Begin the durable operation**: `public.begin_ai_operation(subject, action, idempotencyKey, fingerprint)` — **privileged, server-only** (granted to `service_role` alone; browsers cannot call admission): the route has validated the session, resolved and authorized the inputs, and computed the canonical fingerprint from them (`03-data-model.md` §0/§2.2). One transaction creates/reuses the operation and reserves credits from the server-side price list; immediately after it (admission-time, before any provider call — the single reservation point) the route reserves the operation's **weighted provider-budget units** (`08-cost-ops.md` §3), refunding the credits if that reservation fails. Replay → the existing operation's state returns (fresh-`pending` creator alone owns provider execution — state machine in `03` §2.3); insufficient balance → typed 402, **no model call ever starts**.
 3. **Invoke the provider** with a bounded deadline (25 s) and bounded retries *only before first output*.
 4. **Persist the result** and finalize the operation (`pending → succeeded/failed`).
 5. **Deliver**: stream events to the client (chat streams during step 3–4; delivery and persistence overlap — a token the user saw is not yet durable until step 4 completes). On failure: refund is linked to the operation (`REFUND#<opId>`, at-most-once); on a dropped connection the client re-queries **operation state** by idempotency key instead of re-firing inference. Stale `pending` operations are reconciled by an admin sweep (MVP).
@@ -88,7 +88,7 @@ Chat specifics: context assembly between steps 2 and 3 — PostGIS query for POI
 2. `POST /api/identify {fileId, lat?, lng?}` → sequence §3.1: validate file ownership + verify the landed S3 object → begin operation (2 credits) → **Titan-embed the user photo (external Bedrock call)** → candidate SQL: indexed geographic filter (`ST_DWithin` 500 m, re-run at 5 km when empty or when all scores are poor) + exact pgvector ranking, aggregated **per POI** → total decision function incl. margin, single-candidate, no-GPS and verifier-disagreement branches (`04-ai-pipeline.md` §3.2) → structured Claude vision decision + story.
 
 ### 3.3 Admin ingestion ("remember this")
-`POST /api/admin/pois/{id}/photos` (admin-checked): upload → resize → Titan embed → `poi_photos` row flips `pending → ready` — synchronous per photo, with **bounded concurrency (2), per-photo status, and idempotent retry** (re-running a timed-out upload reuses its row/result instead of re-embedding). **Note the invariant precisely: traveler AI operations require credit admission; admin ingestion is a separate authorization path — admin-only, rate-limited, and counted against the global inference budget (`08-cost-ops.md` §3), not against a wallet.**
+`POST /api/admin/pois/{id}/photos` (admin-checked): upload → resize → Titan embed → `poi_photos` row flips `pending → ready` — synchronous per photo, with **bounded concurrency (2), per-photo status, and idempotent retry** (a retry reuses the existing row and any *persisted* embedding; if the embedding never persisted, the call necessarily repeats — best-effort dedup, as `06-admin-panel.md` §2.2 states, not an exactly-once guarantee). **Note the invariant precisely: traveler AI operations require credit admission; admin ingestion is a separate authorization path — admin-only, rate-limited, and counted against the global inference budget (`08-cost-ops.md` §3), not against a wallet.**
 
 ### 3.4 First sign-in
 No trigger needed: `ensure_profile()` runs on first authenticated API call — one transaction where the +20 grant's balance update is conditioned on the deterministic ledger insert (`SIGNUP#<uid>`) actually inserting, so retries and races cannot double-credit (`03-data-model.md` §2).
@@ -110,7 +110,7 @@ Consequences: keep preview traffic frugal during judging weeks, delete unused br
 ```
 amplify.jsonc             # backend config: auth providers, extensions, env refs
 migrations/               # SQL: schema, RLS policies, functions (begin_ai_operation…)
-pulumi/                   # Python mini-stack: S3 bucket, AWS Budgets
+pulumi/                   # Python stack: S3 bucket, Budgets, alarms/dashboard, synthetic check
 src/
   app/
     (auth)/login/         # Better Auth UI (or managed page at <backend>/auth/ui/)

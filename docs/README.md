@@ -23,7 +23,7 @@
 | [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
 | [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |
 
-Platform-capability claims in these docs were checked against the official AWS Amplify Gen 3 user guide (welcome, backend database/auth/RLS/Data API-RPC, integrations, quotas, backups pages) and service pricing pages at design time — a documentation review, **not** deployed integration testing; the W1 spike exists to close that gap.
+Platform-capability claims in these docs were checked at design time against the official sources — chiefly the [Amplify user guide](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) (backend database/auth/RLS/Data API-RPC, integrations, quotas, backups pages), [Amplify pricing](https://aws.amazon.com/amplify/pricing/), the [S3 versioned-object deletion](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html) and [lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html) docs, and the [PostgreSQL 17 manual](https://www.postgresql.org/docs/17/). This was a documentation review, **not** deployed integration testing; the W1 spike exists to close that gap.
 
 ## The architecture in one paragraph
 

@@ -18,7 +18,7 @@ Plumbing: `aws amplifygen3 integration connect bedrock` per model → env vars +
 
 ## 2. Chat (`POST /api/chat`)
 
-Follows the universal sequence (`02-system-design.md` §3.1): validate → `begin_ai_operation('chat_message', idempotencyKey)` (fingerprint computed server-side from the resolved inputs, `03-data-model.md` §2.2) → assemble context → stream → persist → finalize (conditional transition — a result landing after the sweep refunded the op is discarded, `03` §2.3).
+Follows the universal sequence (`02-system-design.md` §3.1): validate session + conversation ownership → compute the fingerprint from the resolved inputs → privileged `begin_ai_operation(subject, 'chat_message', idempotencyKey, fingerprint)` (`03-data-model.md` §2.1–2.2) → reserve provider-budget units (`08` §3) → assemble context → stream → persist → finalize (conditional transition — a result landing after the sweep refunded the op is discarded, `03` §2.3).
 
 **Transport:** a `fetch` POST whose response body is a typed event stream read via `ReadableStream` (not native `EventSource`, which can't carry a JSON POST). Events: `op` (operation id — first event), `token`, `done {messageId}`, `error {code}`. Once streaming has begun, a failure arrives **as an `error` event in-stream**, never as a replacement HTTP status.
 
@@ -43,13 +43,15 @@ Inputs: `s1` = best per-POI score, `s2` = second-best **distinct POI** score (pe
 4. **Single candidate** (no s2 exists, and s1 ≥ 0.55 by rule 3) → **probable**, never confident — a margin that can't be computed can't be claimed, and a weak match is not upgraded for lack of rivals.
 5. **s1 ≥ 0.75 and m ≥ 0.10** → **candidate-confident**, still subject to the verifier (§3.3); the UI shows nothing definitive until the verifier's decision returns.
 6. **Otherwise** (0.55 ≤ s1 < 0.75, or high score with m < 0.10, including ties m ≈ 0 within ε) → **probable**: "This looks like {name} — am I right?" + correction chips (both candidates on a tie).
-7. **Verifier post-check (applies to every proposed identity):** `reject`/`uncertain` downgrades to unknown/probable — the verifier's decision, not the similarity score, controls the displayed identity.
+7. **Verifier post-check (applies to every proposed identity):** `reject`/`uncertain` downgrades to unknown/probable — the verifier's decision, not the similarity score, controls the displayed identity. The verifier can only **downgrade**, never upgrade: a `match` on a *probable* candidate confirms the probable presentation, it does not promote it to confident.
+
+**Bounded procedure, not a loop:** the pipeline performs at most **one** widened retrieval total (triggered by rule 2 *or* rule 3, whichever fires first), then evaluates rules 3–6 exactly once on the final candidate set. There is no iterative widen-and-retry.
 
 Scores are cosine similarities, **not probabilities** — the UI never says "95% sure". All thresholds (0.75/0.55/0.10/ε) are provisional until the §3.4 evaluation, then frozen in `server/core/recognition.ts` with the evaluation results beside them.
 
 ### 3.3 Verification is a structured contract, not a vibe
 
-The storyteller call doubles as verifier for latency reasons, but with discipline: Claude receives the photo + proposed identity + reference facts and must return a **structured response**: `{decision: match|uncertain|reject, story}`. The `decision` field drives application state and the displayed header; the story renders after the decision is processed, never before. Caveats stated honestly: passing the candidate identity can **anchor** the model, so this reduces embedding false-positives rather than eliminating them, and it is not independent ground truth — which is why outcome 8 exists and why §4 measures the *combined* pipeline. Authoritative facts in the story come only from the curated content.
+The storyteller call doubles as verifier for latency reasons, but with discipline: Claude receives the photo + proposed identity + reference facts and must return a **structured response**: `{decision: match|uncertain|reject, story}`. The `decision` field drives application state and the displayed header; the story renders after the decision is processed, never before. Caveats stated honestly: passing the candidate identity can **anchor** the model, so this reduces embedding false-positives rather than eliminating them, and it is not independent ground truth — which is why the verifier post-check (§3.2 rule 7) exists and why §3.4 measures the *combined* pipeline. Authoritative facts in the story come only from the curated content.
 
 ### 3.4 Evaluation before the pitch (W2, not W5)
 
@@ -91,8 +93,8 @@ has limited time and explores on foot.
 ## 7. Cost & abuse controls (AI-specific)
 
 - Per-user: credit admission (wallet) + rate limit counting **attempted operations** (`ai_operations` rows/min — failed attempts count, since refunded failures would be invisible in net spend).
-- Global: a daily inference allowance checked at admission (`08-cost-ops.md` §3) — the layer that caps account-farming, which wallets can't.
-- Admin ingestion: rate-limited + same global allowance.
+- Global: the weighted provider-budget reservation at admission (`08-cost-ops.md` §3) — the layer that caps account-farming, which wallets can't.
+- Admin ingestion: rate-limited + reserves from the same global budget (1 unit per photo embedded).
 - Inputs: images ≤ 8 MB via direct-to-S3 (server-verified size/type/pixels before inference, `07-security.md` §4); text length caps at ingress.
 - `AI_DISABLED` kill switch is **checked at admission at runtime** (DB/config flag readable without redeploy), so containment doesn't wait on a deployment.
 - Structured metric per call (model, latency, tokens, outcome) → dashboard.

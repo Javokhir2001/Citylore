@@ -33,7 +33,7 @@ src/app/
                            # (all server logic lives here — no other server entry points)
 ```
 
-Route groups give the admin panel a separate layout (desktop-first, data-dense) without leaking it into the traveler shell. Admin guard: server-side `profiles.role === 'admin'` check in the layout + Postgres RLS enforces on every query anyway (defense in depth, `07-security.md`).
+Route groups give the admin panel a separate layout (desktop-first, data-dense) without leaking it into the traveler shell. Admin guard: server-side `profiles.role === 'admin'` check in the layout; RLS re-enforces the **user-token Data API queries**, while the privileged admin routes (S3, embeddings) bypass RLS and therefore re-check the role themselves (`07-security.md` §1.2) — the layout check is convenience, each privileged route is its own enforcement point.
 
 ## 3. App shell & navigation
 

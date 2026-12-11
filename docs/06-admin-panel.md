@@ -40,7 +40,7 @@ No training jobs, no deploys, no waiting — this demo moment (admin adds POI, u
 ## 4. Data integrity rules
 
 - Geometry + thumbnails computed server-side from untrusted inputs (EXIF/photos), never client-supplied as truth.
-- **Deletion is a two-system operation and is modeled as one:** DB row and S3 object cannot be deleted atomically, so delete = flip `status → deleting` (hides it everywhere) → delete S3 object → delete row; an idempotent retry/reconciliation sweep finishes interrupted deletes in either direction. A POI cascade first captures a **cleanup manifest** of its S3 keys (the cascade would otherwise drop them), and clears/reassigns the hero-photo pointer. "No orphans" is an outcome of this protocol, not of hoping two deletes both succeed.
+- **Deletion is a two-system operation and is modeled as one:** DB row and S3 object cannot be deleted atomically, so delete = flip `status → deleting` (hides it everywhere) → **version-aware S3 erasure** (the bucket is versioned, so a plain delete only writes a marker — erasure removes the versions, `03-data-model.md` §5) → delete row; an idempotent retry/reconciliation sweep finishes interrupted deletes in either direction. A POI cascade first captures a **cleanup manifest of (key, version_id) pairs** (the cascade would otherwise drop them), and clears/reassigns the hero-photo pointer. "No orphans" is an outcome of this protocol, not of hoping two deletes both succeed.
 - Deleting a POI requires draft state (unpublish first); messages referencing it keep the denormalized name snapshot.
 - Story edits can't serve stale narration: audio cache identity = hash of (text, language, voice, engine) — edited story → new key; old audio garbage-collected by lifecycle rule.
 
