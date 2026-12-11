@@ -45,10 +45,10 @@ Route groups give the admin panel a separate layout (desktop-first, data-dense) 
 ## 4. Key feature components
 
 ### Map (`features/map/`)
-`MapView` (MapLibre canvas, POI markers from category-colored sprites, user-position puck with accuracy ring) · `PoiBottomSheet` (photo, hook, distance, [Tell me the story] [Navigate]) · `NearMeRibbon` (closest-POI cards) · `LocationGate` (permission prompt UX: explain → request; denied → "drop a pin" mode — the demo also works indoors at a judging desk via pin mode).
+`MapView` (MapLibre canvas, POI markers from category-colored sprites, user-position puck with accuracy ring) · `PoiBottomSheet` (photo, hook, distance, [Tell me the story] [Point me there — direction & approximate distance]) · `NearMeRibbon` (closest-POI cards) · `LocationGate` (permission prompt UX: explain → request; denied → "drop a pin" mode — the demo also works indoors at a judging desk via pin mode).
 
 ### Chat (`features/chat/`)
-`MessageList` (virtualized later; plain flex now — YAGNI) · `StoryCard` (assistant md render, 📍 POI chip, ▶ narration button with per-message audio player) · `Composer` (text, camera/upload, mic via SpeechRecognition hook, disabled states tied to credits) · `PhotoMessage` (upload progress → recognition states: scanning shimmer → confident/probable/unknown per `04-ai-pipeline.md` §3.2, correction chips) · `PaywallCard` (0 credits → warm upsell + deep-link to profile).
+`MessageList` (virtualized later; plain flex now — YAGNI) · `StoryCard` (assistant md render, 📍 POI chip, ▶ narration button with per-message audio player) · `Composer` (text, camera/upload, mic via SpeechRecognition hook; **per-action eligibility, not a blanket zero-credit lockout** — free actions like browser TTS, cached narration playback, and map use stay enabled at 0 balance; only metered actions gray out) · `PhotoMessage` (upload progress → recognition states: scanning shimmer → confident/probable/unknown per `04-ai-pipeline.md` §3.2, correction chips) · `PaywallCard` (0 credits → warm upsell + deep-link to profile).
 
 ### Profile (`features/credits/`)
 `BalanceHero` (big number + spark animation on change) · `LedgerList` (reason icons, +/- colors) · `DemoTopupButton` (once/day, disabled state explains why) · language selector, sign-out, delete account.
@@ -60,8 +60,8 @@ POI table (status filter) · POI form (map-click coordinate picker, EXIF auto-fi
 
 - All reads/writes through typed hooks in `lib/hooks/` (`useNearbyPois`, `useCredits`, `useConversation`, `useIdentifyPhoto`) — components never import the backend client or call `/api/*` directly (single seam for the future native app to reuse patterns).
 - **Credits are server-truth:** UI updates the balance from each response's returned value, never predicts; `INSUFFICIENT_CREDITS` (HTTP 402) → `PaywallCard` (no generic error toast for a business state).
-- Streaming: `useConversation` consumes the `/api/chat` SSE stream (fetch + ReadableStream), assembling tokens into the pending StoryCard; on stream failure it falls back to the persisted final message.
-- Geolocation: `useGeo` wraps `watchPosition` with throttle + accuracy filter; coords attach to chat/identify calls only (not persisted beyond the message — privacy, `07-security.md` §5).
+- Streaming: `useConversation` consumes the `/api/chat` typed event stream (fetch + ReadableStream); on stream failure it recovers via **operation state** (`GET /api/operations/{key}`, `03-data-model.md` §2.4) — rendering succeeded/failed/refunded/pending each explicitly. A final message is never assumed to exist; partial streamed text is marked interrupted until the state resolves.
+- Geolocation: `useGeo` wraps `watchPosition` with throttle + accuracy filter; coords are **transient request inputs** on chat/identify calls — never persisted anywhere (privacy, `07-security.md` §5).
 
 ## 6. Error/empty/loading states (judged under "craft")
 
@@ -89,6 +89,7 @@ Every async surface ships all three states, designed once, reused:
 - **E2E (Playwright):** two suites, deliberately separate —
   - **Deterministic suite** (mocked providers, local backend): the golden path **plus the negative tests that define done**:
     - *Authorization:* user A cannot read/reach B's conversation, messages, uploaded photo, audio, or ledger — exercised against every privileged endpoint.
-    - *Money:* parallel spends can't overdraw; duplicate requests (same idempotency key) charge once; a failed/aborted stream refunds exactly once and a reconnect resumes operation state instead of re-firing inference.
+    - *Money:* parallel spends can't overdraw; **two simultaneous requests with the same fresh key → one charge, and the loser receives the replay response, not an error**; a failed/aborted stream refunds exactly once; reconnect resumes operation state, never re-fires inference; **finalize racing the reconciliation sweep → exactly one wins** (a late result against a refunded op is discarded).
+    - *Lifecycle:* account deletion racing `ensure_profile`/new uploads → tombstone wins, no resurrection grant; demo-account isolation rules hold (no deletion/profile edits, daily reset restores seeded state); a second PUT to a validated upload key is rejected (conditional write) and inference reads the pinned object version.
     - *Degradation:* denied GPS → pin mode; unknown photo → honest unknown; verifier disagreement → downgraded header; zero balance → paywall; upload retry after timeout.
   - **Hosted smoke suite** (small, real providers, tight budget): deployed OTP/session flow on the live URL, one real streamed chat, one real identify, backend-restart recovery. Runs pre-freeze and weekly — a fully-mocked suite proves nothing about deployed integration, and a fully-live suite is too slow/flaky to gate every push.

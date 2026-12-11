@@ -20,7 +20,7 @@
 
 Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, Amir Timur Square, metro-station mosaics — visually distinctive, underserved by tour content, and we can curate it with first-hand quality).
 
-## 4. MVP scope (hackathon build)
+## 4. MVP scope
 
 **The golden path:** Login → see curated POIs on the map → either ask a question in chat or snap a photo → get a story (text, optionally spoken) → watch credits decrement → hit the limit → see the top-up screen (demo: button grants demo credits).
 
@@ -29,7 +29,7 @@ Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, 
 - **Landing page** (root): static/SSR, crawlable, states the product with screenshots + demo video; the judged URL is never a login wall. Fast even when the backend sleeps.
 - **`/demo` guided tour:** the real UI, read-only — seeded map + a scripted golden-path walkthrough with recorded recognition/story examples, labeled as such. Doubles as the marketing page after the competition.
 
-Both serve judges/AI scoring (`00-hackathon.md` §1.2) and cost nothing per view.
+Both serve evaluators and visitors (`00-hackathon.md` §1.2) with **no metered inference per view** — demo media ships as static assets; map tiles on the demo page use a static snapshot image (not live tiles) so even tile usage stays flat.
 
 ### 4.1 Three pages + one closed panel (login required)
 
@@ -42,7 +42,7 @@ Both serve judges/AI scoring (`00-hackathon.md` §1.2) and cost nothing per view
    - Text input, camera/photo upload button, mic button.
    - Streaming responses from Bedrock (Claude), rendered as story cards.
    - Photo message → recognition pipeline (`04-ai-pipeline.md`) → "📍 This is the Tashkent TV Tower" header + story.
-   - Voice in: browser SpeechRecognition (free). Voice out: play-button on any story — Amazon Polly narration (stretch: auto-play "walking mode").
+   - Voice in: browser SpeechRecognition (free). Voice out: play-button on any story — **browser TTS in MVP**; Polly narration is the conditional upgrade (`02` ADR 12), with cached Polly audio free to replay (stretch: auto-play "walking mode").
    - Every AI action shows its credit price before/after; running balance visible in the header.
 
 3. **Profile** (`/profile`)
@@ -68,9 +68,9 @@ Both serve judges/AI scoring (`00-hackathon.md` §1.2) and cost nothing per view
 
 Prices live server-side (`action_prices` table); the client never supplies a price.
 
-- Balance hits 0 → AI features return a friendly paywall card; map stays fully usable.
+- Balance hits 0 → **metered** actions return a friendly paywall card; everything free keeps working (map, POI sheets, browser TTS, replaying already-cached narration) — eligibility is per action, never a blanket lockout.
 - Enforcement is **server-side** (a single Postgres transaction decrements the balance before any Bedrock call) — the client only displays. See `03-data-model.md` §2 and `07-security.md`.
-- Why credits and not a subscription: matches tourist usage (bursty, one city, one weekend), meters our only real variable cost (Bedrock tokens) 1:1, and demos the business model inside the 3-minute video.
+- Why credits and not a subscription: matches tourist usage (bursty, one city, one weekend), puts a fixed price on each metered action (actual costs are layered and not 1:1 per token — `08-cost-ops.md` is the real model), and demos the business model inside the 3-minute video.
 
 ### 4.3 Explicitly OUT of MVP (YAGNI ledger)
 
@@ -98,6 +98,6 @@ Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
 
 ## 6. Success criteria
 
-**Hackathon:** every §1 checkbox in `00-hackathon.md` green; golden path survives a cold run on a judge's laptop and a mid-range Android phone; article's cost section shows a monthly bill a judge would call "impressively small."
+**Competition (current event, see `00-hackathon.md`):** every §1 checkbox green; golden path survives a cold run on a judge's laptop and a mid-range Android phone; the cost write-up shows a monthly bill a judge would call "impressively small."
 
 **Startup (what credits do and don't prove):** the wallet demonstrates *packaging*, not willingness to pay — a demo top-up is not revenue, and 10 credits spent can mean delight or repeated failure. Primary evidence we collect instead: travelers complete the discovery flow unassisted; identifications are *successful* (confirmed, not corrected); facts are rated useful; explicit "would you pay?" feedback. Admin-side: a new POI with photos live in under 5 minutes, repeatedly.

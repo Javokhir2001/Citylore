@@ -40,12 +40,14 @@ One app, **one backend**, environment *branches* (preview + production) that sha
 
 ### Unit economics (self-consistent with the ranges above)
 - Fully-spent 20-credit signup grant (chat-only mix): **$0.06–0.12/user**.
-- Judging worst case, 2,500 curious users spending their grants: **$150–300** before storage/email/tiles — acceptable against the prize, bounded by the global allowance + kill switch either way.
+- A judging **scenario** (not a worst case — uncached narration, daily top-ups, retries, and admin usage all push it up): 2,500 curious users spending chat-only grants ≈ **$150–300** before storage/email/tiles. The actual ceiling is not this estimate but the hard stop: the 2,000-units/day reservation cap (§3) bounds any day at roughly $8–16 of inference, and the kill switch sits behind it.
 - Hypothetical $2.99 per 100 credits (illustrative, not validated willingness-to-pay): 100 chat credits cost $0.30–0.60 → **~80–90% gross margin on inference alone**, before payment fees, maps, email, storage, refunds, and free users. Good economics, stated honestly.
 
 ## 3. Cost controls (priority order)
 
-1. **Admission controls** (architectural, immediate): per-user wallet; attempted-operation rate limit; **global daily inference allowance** checked at admission; separate admin ingestion budget; `AI_DISABLED` runtime flag readable without redeploy.
+1. **Admission controls** (architectural, immediate): per-user wallet; attempted-operation rate limit; **global daily provider budget with an atomic reservation contract** (below); separate admin ingestion budget; `AI_DISABLED` runtime flag readable without redeploy.
+
+   **Reservation contract ("checked at admission" is not a concurrency model — this is):** a small table + function, no new service. `app.provider_budget(day, reserved_units, cap_units)`; every would-be provider attempt (traveler op, retry-before-output, admin ingestion photo — **attempts, not successes**) atomically reserves 1 unit (`update … set reserved = reserved + 1 where day = current_date and reserved < cap` — 0 rows = budget exhausted → typed 503/maintenance card). Rules: a **replayed** request reserves nothing (it causes no new attempt); each *additional* retry reserves its own unit; a reservation is released **only** when no provider call was actually started; a **user-credit refund never releases provider budget** — Bedrock billed us regardless. Daily rollover = new row; cap value: **2,000 units/day** initially (≈ $8–16 worst case at our per-call estimates), alarmed at 50/75/90%, and exhaustion is a graceful stop, not an error cascade.
 2. **AWS Budgets** (Pulumi-managed): $10 warn / $25 alert / $50 alarm → email. **Budgets are delayed alerts, not caps** — billing data lags, so thresholds can be exceeded before notification. They are the independent backstop behind layer 1, never the primary control. Created in W1 before the first Bedrock call.
 3. `maxTokens` caps; ingress text/image budgets; images resized before embedding; narration cache.
 4. Pinned model ARNs in integrations = scoped IAM also blocks accidental expensive-model use.
@@ -70,5 +72,5 @@ One app, **one backend**, environment *branches* (preview + production) that sha
 - **There is no point-in-time restore on Basic** — AWS states this explicitly. Plan accordingly:
   - **What matters:** curated catalog (POI content + reference photos + embeddings-reproducible-from-photos) = admin labor.
   - **RPO:** ≤ 7 days via weekly `scripts/export-pois.ts` (JSON incl. sources/licenses) **plus reference-photo backup** (S3 → versioned export or local archive — JSON without image bytes does not rebuild recognition). Exports of *user* data stay out of the public repo; only licensed catalog material is committed as seed.
-  - **RTO:** fresh deploy + migrations + seed + re-ingest. **Target < 1 h — a target until one restore drill proves it (scheduled in W5).** User conversations/wallets are declared acceptable-loss for MVP and said so in the privacy note.
+  - **RTO:** fresh deploy + migrations + seed + re-ingest. **Target < 1 h — a target until one restore drill proves it (scheduled in W5).** User conversations/wallets are declared acceptable-loss for MVP — a conscious free-demo tradeoff, to be disclosed in the in-app privacy note **when it ships** (no privacy notice exists yet; it's a W4 deliverable) and revisited before any paid credits exist.
 - Infra recovery: repo (amplify.jsonc + migrations) + `pulumi up`.

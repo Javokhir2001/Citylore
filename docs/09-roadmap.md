@@ -1,4 +1,4 @@
-# CityLore AI — Post-Hackathon Roadmap
+# CityLore AI — Post-MVP Roadmap
 
 The MVP's seams (`02-system-design.md` §8) were placed so each phase below is additive, not a rewrite. Nothing here is built before its trigger fires (YAGNI enforcement doc).
 
@@ -19,13 +19,13 @@ The MVP's seams (`02-system-design.md` §8) were placed so each phase below is a
 
 1. **Capacitor wrap first** (weeks): existing Next.js app in a native shell → App Store/Play presence, push notifications, better camera/GPS APIs. Cheap validation.
 2. **React Native** (when Capacitor UX ceilings hurt): reuse `server/core` types + API layer; rewrite views only.
-3. Unlocks the killer feature: **geofenced push** — "you're 200 m from a story" (EventBridge + Pinpoint/FCM).
+3. Unlocks the killer feature: **geofenced push** — "you're 200 m from a story" (EventBridge + **AWS End User Messaging**/FCM — Pinpoint ended Oct 2026; verify the then-current messaging service's contract when this phase starts).
 
 ## Phase 3 — Scale-out (multi-city, bigger catalog)
 
 | Item | Trigger | How |
 |---|---|---|
-| HNSW index on `poi_photos.embedding` | Measured query latency/recall degrades on the real catalog (nowhere near MVP scale) | One migration; same query |
+| ANN retrieval (e.g., HNSW) | Measured query latency/recall degrades on the real catalog (nowhere near MVP scale) | Not just "add an index": the current query ranks per-POI *maxima*, which an ANN scan doesn't directly accelerate — validate an ANN-compatible retrieval shape (per-photo kNN → regroup per POI), distinct-POI recall, and the plan before migrating |
 | Vector RAG over story chunks | Content outgrows per-POI stories (city histories, routes, events) | Text embeddings into the **same pgvector database**; swap `assembleContext()` retrieval — no new infra |
 | Viewport-bounded POI queries | > ~500 POIs per city | PostGIS `ST_Intersects` with the viewport bbox — index already exists |
 | Multi-city admin | Second city signed | `cityId` is already on every POI; admin grows a picker |

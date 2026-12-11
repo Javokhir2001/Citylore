@@ -1,6 +1,6 @@
 # CityLore AI — Design Docs
 
-**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace. Built for the AWS "Amplify Your Ideas" hackathon (deadline **Jan 15, 2027**), designed as a real product.
+**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace. Designed as a real product; competition-specific compliance (current target and any future events) is quarantined in [00-hackathon.md](00-hackathon.md) so the rest of these docs stay event-agnostic.
 
 > **Status: design phase.** These documents are *proposed architecture* — nothing here is implemented, deployed, benchmarked, or security-tested yet.
 > **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).
@@ -11,17 +11,19 @@
 
 | Doc | What's inside |
 |---|---|
-| [00-hackathon.md](00-hackathon.md) | Event rules digest, compliance checklist, judging strategy, 5-week sprint plan |
+| [00-hackathon.md](00-hackathon.md) | **Current competition** compliance: rules digest, checklist, judging strategy, sprint plan (swappable per event) |
 | [01-product.md](01-product.md) | Problem, personas, MVP scope (3 pages + admin), credit economy, YAGNI ledger |
 | [02-system-design.md](02-system-design.md) | Amplify **Gen 3** architecture, ADRs (incl. the scoped Pulumi role and deferred Go), request flows, repo layout, 12-factor + Well-Architected mapping, extensibility seams |
-| [03-data-model.md](03-data-model.md) | Postgres schema (PostGIS + pgvector), RLS policies, credit-ledger transactions (`spend_credits`), the one-query recognition SQL, S3 layout |
+| [03-data-model.md](03-data-model.md) | Postgres schema (PostGIS + pgvector), RLS + RPC placement/grants, the durable-operation money contract (`begin_ai_operation`, replay, refunds), recognition SQL, S3 layout + upload immutability |
 | [04-ai-pipeline.md](04-ai-pipeline.md) | Chat pipeline (SSE streaming), photo recognition (geo-filter + Titan embeddings + Claude vision), RAG-lite grounding, voice, AI cost/abuse controls |
 | [05-frontend.md](05-frontend.md) | Next.js + Tailwind architecture, routes, components, app-like UX rules, state/error conventions, testing |
 | [06-admin-panel.md](06-admin-panel.md) | Content-ops panel: POI editor, "remember this" photo ingestion UX, integrity rules |
 | [07-security.md](07-security.md) | Auth layers, threat model (STRIDE), LLM-specific risks, privacy |
 | [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
-| [09-roadmap.md](09-roadmap.md) | Post-hackathon phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
-| [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after (open locally in a browser, or via the hosted copy — repo hosts render HTML as source) |
+| [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
+| [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |
+
+Platform-capability claims in these docs were checked against the official AWS Amplify Gen 3 user guide (welcome, backend database/auth/RLS/Data API-RPC, integrations, quotas, backups pages) and service pricing pages at design time — a documentation review, **not** deployed integration testing; the W1 spike exists to close that gap.
 
 ## The architecture in one paragraph
 

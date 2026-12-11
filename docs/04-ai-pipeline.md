@@ -2,7 +2,7 @@
 
 Four capabilities: **chat**, **photo recognition**, **grounding (RAG-lite)**, **voice**. All model calls run in route handlers behind the durable-operation gate (`03-data-model.md` §2); the browser never holds AWS credentials.
 
-> **Status:** recognition quality is a **hypothesis until measured** (§4). Thresholds below are provisional starting points, not calibrated values. Cost figures live in `08-cost-ops.md` only (one canonical model) and are estimates until observed on a pinned configuration.
+> **Status:** recognition quality is a **hypothesis until measured** (§3.4). Thresholds below are provisional starting points, not calibrated values. The canonical cost model lives in `08-cost-ops.md`; where this file quotes a provider list rate (e.g., Polly's), it is a sourced rate repeated deliberately, not a second cost model.
 
 ## 1. Models & plumbing
 
@@ -18,9 +18,11 @@ Plumbing: `aws amplifygen3 integration connect bedrock` per model → env vars +
 
 ## 2. Chat (`POST /api/chat`)
 
-Follows the universal sequence (`02-system-design.md` §3.1): validate → `begin_ai_operation('chat_message', key, fingerprint)` → assemble context → stream → persist → finalize.
+Follows the universal sequence (`02-system-design.md` §3.1): validate → `begin_ai_operation('chat_message', idempotencyKey)` (fingerprint computed server-side from the resolved inputs, `03-data-model.md` §2.2) → assemble context → stream → persist → finalize (conditional transition — a result landing after the sweep refunded the op is discarded, `03` §2.3).
 
-**Transport:** a `fetch` POST whose response body is a typed event stream read via `ReadableStream` (not native `EventSource`, which can't carry a JSON POST). Events: `op` (operation id — first event), `token`, `done {messageId}`, `error {code}`. Once streaming has begun, a failure arrives **as an `error` event in-stream**, never as a replacement HTTP status. On disconnect, the client re-queries operation state by idempotency key and renders the persisted result — reconnecting never re-fires inference.
+**Transport:** a `fetch` POST whose response body is a typed event stream read via `ReadableStream` (not native `EventSource`, which can't carry a JSON POST). Events: `op` (operation id — first event), `token`, `done {messageId}`, `error {code}`. Once streaming has begun, a failure arrives **as an `error` event in-stream**, never as a replacement HTTP status.
+
+**Recovery is operation-state, never assumption:** on disconnect the client calls `GET /api/operations/{idempotencyKey}` (owner-authenticated; contract in `03-data-model.md` §2.4) and renders by state — `succeeded` → fetch the stored message; `failed/refunded` → terminal error card (+ explicit retry = new key); `pending` → poll with backoff up to deadline + grace, then "still working — refunded if it fails." Reconnecting never re-fires inference, and **no code path assumes a final message exists**.
 
 **Retries:** bounded, **before first output only**, under one shared 25 s deadline covering SDK and application retries together. After partial output, no silent whole-generation retry (it would duplicate text and hide cost): the operation fails visibly, is refunded via its linked `REFUND#<opId>`, and the UI offers an explicit "try again" (a new operation). A missing persisted message is a visible recoverable state, not an assumed fallback.
 
@@ -31,22 +33,19 @@ Follows the universal sequence (`02-system-design.md` §3.1): validate → `begi
 ### 3.1 Ingestion ("this is the Tashkent TV Tower — remember it")
 Admin uploads 3–5 reference photos (angles/light/seasons) → resize ≤1024 px → Titan embed → `poi_photos.status: pending → ready`. Bounded concurrency, per-photo idempotent retry (`02` §3.3). Separately authorized and budgeted — **not** credit-gated (admin ops are not traveler ops). No training, no endpoints, no idle cost; a new landmark is live in minutes *after its photos pass ingestion*.
 
-### 3.2 Query (`POST /api/identify`) — the total decision function
+### 3.2 Query (`POST /api/identify`) — the decision function, **evaluated strictly in order**
 
-Inputs: `s1` = best per-POI score, `s2` = second-best **distinct POI** score (per-POI aggregation in `03-data-model.md` §3), `m = s1 − s2`.
+Inputs: `s1` = best per-POI score, `s2` = second-best **distinct POI** score (per-POI aggregation in `03-data-model.md` §3), `m = s1 − s2`. The rules below apply top-down; **the first matching rule decides**, which removes every overlap (a low-scoring single candidate is *unknown* by rule 3 before rule 5 can see it; a low-scoring tie likewise never reaches rule 6):
 
-| # | Condition | Outcome |
-|---|---|---|
-| 1 | No GPS provided | Never run the coordinate query blind: ask for a manual pin / chosen POI, or offer explicit city-wide fallback (bounded to the active city's POIs) |
-| 2 | No candidates in 500 m | Re-run at 5 km; still none → **unknown** path (vision-only, honest) |
-| 3 | All candidate scores < 0.55 | Same bounded wider retrieval once (nearby candidates existing doesn't mean the right one is among them); still poor → **unknown** |
-| 4 | s1 ≥ 0.75 **and** m ≥ 0.10 | **Candidate-confident** — still subject to the verifier (§3.3); UI shows nothing definitive until the verifier's decision returns |
-| 5 | s1 ≥ 0.75 and m < 0.10 (lookalikes), or 0.55 ≤ s1 < 0.75 | **Probable** — "This looks like {name} — am I right?" + correction chips (top candidates) |
-| 6 | Single candidate (no s2 exists) | Capped at **probable** regardless of s1 — a margin that can't be computed can't be claimed |
-| 7 | Tie (m ≈ 0 within ε) | **Probable** with both candidates offered |
-| 8 | Verifier disagrees with any proposed identity | Downgrade to probable/unknown; the verifier's decision, not the similarity score, controls the displayed identity |
+1. **No GPS** → never run the coordinate query blind: manual pin / chosen POI, or an explicit city-bounded fallback.
+2. **No candidates in 500 m** → re-run once at 5 km; still none → **unknown** (vision-only, honest).
+3. **s1 < 0.55** (quality gate, applies regardless of candidate count) → re-run once wider (nearby candidates existing doesn't mean the right one is among them); still s1 < 0.55 → **unknown**.
+4. **Single candidate** (no s2 exists, and s1 ≥ 0.55 by rule 3) → **probable**, never confident — a margin that can't be computed can't be claimed, and a weak match is not upgraded for lack of rivals.
+5. **s1 ≥ 0.75 and m ≥ 0.10** → **candidate-confident**, still subject to the verifier (§3.3); the UI shows nothing definitive until the verifier's decision returns.
+6. **Otherwise** (0.55 ≤ s1 < 0.75, or high score with m < 0.10, including ties m ≈ 0 within ε) → **probable**: "This looks like {name} — am I right?" + correction chips (both candidates on a tie).
+7. **Verifier post-check (applies to every proposed identity):** `reject`/`uncertain` downgrades to unknown/probable — the verifier's decision, not the similarity score, controls the displayed identity.
 
-Scores are cosine similarities, **not probabilities** — the UI copy never says "95% sure". All thresholds (0.75/0.55/0.10/ε) are provisional until §4 evaluation, then frozen in `server/core/recognition.ts` with the evaluation results beside them.
+Scores are cosine similarities, **not probabilities** — the UI never says "95% sure". All thresholds (0.75/0.55/0.10/ε) are provisional until the §3.4 evaluation, then frozen in `server/core/recognition.ts` with the evaluation results beside them.
 
 ### 3.3 Verification is a structured contract, not a vibe
 

@@ -1,16 +1,28 @@
 # CityLore AI — Data Model (LLD)
 
-Store: **Amplify Gen 3 managed PostgreSQL 17** with **PostGIS** (geo) and **pgvector** (embeddings). Schema lives in `migrations/*.sql`, applied per deployment (expand/contract discipline — see §7). Client CRUD goes through the Data API (PostgREST) under **row-level security**; anything involving credits, AI, or S3 goes through route handlers.
+Store: **Amplify Gen 3 managed PostgreSQL 17** with **PostGIS** (geo) and **pgvector** (embeddings). Schema lives in `migrations/*.sql`, applied per deployment (expand/contract discipline — §7). Client CRUD goes through the Data API (PostgREST) under **row-level security**; anything involving credits, AI, or S3 goes through route handlers.
 
-> **Status: proposed design, not executed SQL.** Every statement here is a contract to implement and test, not a verified behavior. Negative tests listed in `05-frontend.md` §8 are part of the definition of done.
+> **Status: proposed design, not executed SQL.** Every statement here is a contract to implement and test, not a verified behavior. The negative tests in `05-frontend.md` §8 are part of the definition of done.
 
-## 0. Identity and privilege contract (read first)
+## 0. Identity, privilege, and RPC placement (read first)
 
-- **Auth subjects are `text`, not `uuid`.** Gen 3's `auth.uid()` and Better Auth user IDs are text; comparing a `uuid` column to `auth.uid()` fails (`operator does not exist: uuid = text`). All owner columns are `text`. Application entities (POIs, conversations, messages, operations) keep `uuid` PKs.
-- **Two database identities exist, with different guarantees:**
-  - **User-scoped** (user token via Data API/RPC): `auth.uid()` is the subject; RLS and grants are the enforcement.
-  - **Privileged** (`service_role` via SigV4 from route handlers): **bypasses RLS entirely.** Any route using it must itself validate session subject, resource ownership, and allowed mutation. "RLS protects us" is never a valid claim on this path.
-- Functions below are `security definer` — a privilege-escalation mechanism, safe only with: fixed `search_path`, schema-qualified names, explicit `revoke all` + narrow `grant execute`, and validated inputs. All four are required, per function.
+- **Auth subjects are `text`, not `uuid`.** Gen 3's `auth.uid()` and Better Auth user IDs are text. All owner columns are `text`; application entities keep `uuid` PKs.
+- **Two database identities, different guarantees:**
+  - **User-scoped** (user token via Data API/RPC): `auth.uid()` is the subject; RLS + grants enforce.
+  - **Privileged** (`service_role` via SigV4): **bypasses RLS**, and **carries no end-user `auth.uid()`** — a privileged call must pass the session-derived subject explicitly as a parameter, and the route must have validated it first.
+- **RPC placement (per Gen 3 Data API docs, functions are exposed from `public` only):**
+  - Private schema **`app`** (created and owned in migration 0001) holds internals. Nothing in `app` is API-callable.
+  - **`public`** holds thin API entry points. Grants are explicit per function:
+
+  | Function (public) | Execute granted to | Subject comes from |
+  |---|---|---|
+  | `begin_ai_operation(action, idem_key)` | `authenticated` | `auth.uid()` |
+  | `ensure_profile()`, `demo_topup()` | `authenticated` | `auth.uid()` (checks deletion tombstone first) |
+  | `finalize_ai_operation(op_id, new_status, result_msg)` | `service_role` only | op row itself |
+  | `refund_ai_operation(op_id)` | `service_role` only | derived from the locked op row |
+  | `sweep_stale_operations()`, `recompute_balance(subject)` | `service_role` only | explicit parameter |
+
+  Every function: `security definer`, **empty `search_path`** (`set search_path = ''`), **fully schema-qualified names** (`app.ai_operations`, `public.profiles`…), `revoke all from public` then the single grant above. `security definer` is privilege escalation — these four disciplines are each mandatory, per function.
 
 ## 1. Schema
 
@@ -18,153 +30,158 @@ Store: **Amplify Gen 3 managed PostgreSQL 17** with **PostGIS** (geo) and **pgve
 -- 0001_extensions.sql
 create extension if not exists postgis;
 create extension if not exists vector;
+create schema app;                -- private: not exposed by the Data API
+revoke all on schema app from public;
 
--- housekeeping: updated_at maintenance
-create function app.touch_updated_at() returns trigger language plpgsql as $$
-begin new.updated_at := now(); return new; end $$;
--- (attach as BEFORE UPDATE trigger on tables that carry updated_at)
+create function app.touch_updated_at() returns trigger
+language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
+-- attached as BEFORE UPDATE trigger wherever updated_at exists
 ```
 
 ### profiles
 ```sql
-create table profiles (
-  id             text primary key,             -- = auth.uid() (Better Auth subject)
+create table public.profiles (
+  id             text primary key,             -- = auth.uid()
   email          text not null,
   display_name   text,
   language       text not null default 'en' check (language in ('en','ru','uz')),
-  role           text not null default 'user' check (role in ('user','admin')),
+  role           text not null default 'user' check (role in ('user','admin','demo')),
   credit_balance int  not null default 0 check (credit_balance >= 0),
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()
 );
 ```
-Grants/RLS: owner `select`; owner `update` of `display_name`, `language` only (column-level grant); `role` and `credit_balance` have no client write path — they change only inside the §2 functions or privileged routes. Admin promotion = migration or manual privileged update; **no API mutates it**. Note: deleting a Better Auth user does **not** cascade here automatically — account deletion is an explicit workflow (`07-security.md` §5).
+Grants/RLS: owner `select`; owner `update` of `display_name`, `language` only (column grant). `role`/`credit_balance`: no client write path. `demo` role (judge accounts, `00-hackathon.md` §1.2): same reads, but denied account deletion and profile edits; demo data is wiped by a daily reset job. Admin promotion = migration or manual privileged update only.
 
-### cities
+### deleted_subjects (deletion tombstone — survives every cascade)
 ```sql
-create table cities (
+create table app.deleted_subjects (
+  subject text primary key,
+  requested_at timestamptz not null default now(),
+  state text not null default 'draining' check (state in ('draining','cleaned','done')),
+  cleanup_manifest jsonb not null default '{}'   -- S3 keys etc., captured before cascade
+);
+```
+`ensure_profile()` and `begin_ai_operation()` **check this table first** and refuse tombstoned subjects — deletion cannot race bootstrap back to life (`07-security.md` §5).
+
+### cities / pois / poi_photos
+```sql
+create table public.cities (
   id text primary key, name text not null,
   center geography(point) not null,
   default_zoom int not null default 13,
   status text not null default 'active'
 );
-```
-RLS: `authenticated` select where `status='active'`; admin write. (If public map browsing lands, an `anon` select policy is a deliberate addition, not a default.)
+-- RLS: authenticated select where active; admin write (anon: deliberate future addition)
 
-### pois / poi_photos
-```sql
-create table pois (
+create table public.pois (
   id uuid primary key default gen_random_uuid(),
-  city_id text not null references cities(id),
+  city_id text not null references public.cities(id),
   name text not null, name_local text,
   category text not null check (category in
     ('landmark','mosaic','bazaar','museum','metro','street','other')),
   location geography(point) not null,
   hook text not null,
-  story text not null,                      -- curated lore (markdown) — grounding source
-  story_draft text,                         -- editing happens here; publish copies to story
+  story text not null,                    -- live, published lore
+  story_draft text,                       -- autosave target; publish copies draft → live
   facts jsonb not null default '[]',
-  sources jsonb not null default '[]',      -- provenance: [{claim?, url/title}]
+  sources jsonb not null default '[]',    -- provenance per claim
+  story_only boolean not null default false,  -- explicitly not recognizable (no photo refs needed)
   hero_photo_key text,
   status text not null default 'draft' check (status in ('draft','published')),
-  version int not null default 1,           -- optimistic concurrency for admin edits
+  version int not null default 1,         -- optimistic concurrency
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index pois_location_gix on pois using gist (location);
+create index pois_location_gix on public.pois using gist (location);
 
-create table poi_photos (
+create table public.poi_photos (
   id uuid primary key default gen_random_uuid(),
-  poi_id uuid not null references pois(id) on delete cascade,
-  s3_key text not null unique,              -- server-generated, never client-supplied
-  license text not null default 'own',      -- provenance for judges & law
+  poi_id uuid not null references public.pois(id) on delete cascade,
+  s3_key text not null unique,            -- server-generated, never client-supplied
+  license text not null default 'own',
   embedding vector(1024),
   embedding_model text,
   status text not null default 'pending' check
     (status in ('pending','ready','failed','deleting')),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (status <> 'ready' or (embedding is not null and embedding_model is not null))
 );
-create index poi_photos_poi_idx on poi_photos (poi_id);
--- Exact scan over the geo-filtered set; add an ANN index only when measured
--- latency/recall on the real catalog demands it, not at a preset row count.
+create index poi_photos_poi_idx on public.poi_photos (poi_id);
 ```
-RLS: `authenticated` select `pois` where `status='published'` (and only non-draft columns via view or column grants — `story_draft` is admin-only); admins CRUD both tables; `poi_photos` not readable by travelers (embeddings are internal).
+Draft semantics (per `06-admin-panel.md`): only `story` has a draft twin; **all other publishable fields are manual-save, never autosaved** — so "published POIs never leak unfinished edits" holds exactly as far as the schema supports it. Travelers read published POIs minus `story_draft` (view/column grants); `poi_photos` is not traveler-readable.
 
 ### conversations / messages
 ```sql
-create table conversations (
+create table public.conversations (
   id uuid primary key default gen_random_uuid(),
-  owner_id text not null references profiles(id) on delete cascade,
+  owner_id text not null references public.profiles(id) on delete cascade,
   title text, last_message_at timestamptz,
-  unique (id, owner_id)                      -- enables composite FK below
+  unique (id, owner_id)
 );
-create table messages (
+create table public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null,
   owner_id text not null,
   role text not null check (role in ('user','assistant')),
   content text not null,
-  poi_id uuid references pois(id) on delete set null,
+  poi_id uuid references public.pois(id) on delete set null,
   poi_name_snapshot text,
   photo_s3_key text, audio_s3_key text,
-  operation_id uuid,                         -- links to ai_operations
+  operation_id uuid references app.ai_operations(id) on delete set null,
   created_at timestamptz not null default now(),
   foreign key (conversation_id, owner_id)
-    references conversations (id, owner_id) on delete cascade
+    references public.conversations (id, owner_id) on delete cascade
 );
-create index messages_conv_idx on messages (conversation_id, created_at);
+create index messages_conv_idx on public.messages (conversation_id, created_at);
 ```
-The composite FK makes "message owner = conversation owner" a database invariant, not a handler convention. Coordinates are **not** stored on messages — they are transient request inputs (`07-security.md` §5).
+Composite FK makes "message owner = conversation owner" a database invariant. Coordinates are **never stored** — transient request inputs only.
 
-### credit_entries (append-only ledger) & ai_operations (durable operation record)
+### ai_operations / credit_entries / action_prices
 ```sql
-create table ai_operations (
+create table app.ai_operations (
   id uuid primary key default gen_random_uuid(),
-  owner_id text not null references profiles(id) on delete cascade,
-  action text not null,                      -- 'chat_message' | 'photo_id' | 'narration'
-  idempotency_key text not null,             -- client-generated per logical request
-  payload_fingerprint text,                  -- hash of inputs; detects key reuse w/ new payload
+  owner_id text not null references public.profiles(id) on delete cascade,
+  action text not null,
+  idempotency_key text not null,
+  payload_fingerprint text not null,      -- SERVER-computed canonical hash (see §2.2); never null
   credits_charged int not null,
   status text not null default 'pending' check
     (status in ('pending','succeeded','failed','refunded')),
-  result_message_id uuid,
+  result_message_id uuid unique references public.messages(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (owner_id, idempotency_key)
 );
 
-create table credit_entries (
-  id text primary key,            -- DETERMINISTIC ids make money idempotent:
-                                  --  'SIGNUP#<uid>' | 'DEMO#<uid>#<date>'
-                                  --  'OP#<operation_id>' (debit)
-                                  --  'REFUND#<operation_id>' (at most one refund per op)
-  owner_id text not null references profiles(id) on delete cascade,
-  delta int not null,
+create table public.credit_entries (
+  id text primary key,            -- deterministic: 'SIGNUP#<uid>' | 'DEMO#<uid>#<date>'
+                                  -- | 'OP#<op_id>' | 'REFUND#<op_id>'
+  owner_id text not null references public.profiles(id) on delete cascade,
+  delta int not null check (delta <> 0),
   reason text not null check (reason in
     ('signup_grant','chat_message','photo_id','narration',
      'demo_topup','refund','purchase')),
-  operation_id uuid references ai_operations(id),
+  operation_id uuid references app.ai_operations(id),
   created_at timestamptz not null default now(),
   check ((reason in ('signup_grant','demo_topup','refund','purchase')) = (delta > 0))
 );
-create index credit_entries_owner_idx on credit_entries (owner_id, created_at desc);
-```
-RLS: owner `select` on both; **no insert/update/delete grant to `authenticated` on either** — writes happen only inside §2 functions.
+create index credit_entries_owner_idx on public.credit_entries (owner_id, created_at desc);
 
-### action_prices (server-owned price list — no caller ever supplies a price)
-```sql
-create table action_prices (
+create table app.action_prices (
   action text primary key, credits int not null check (credits > 0)
 );
-insert into action_prices values ('chat_message',1), ('photo_id',2), ('narration',1);
 ```
+RLS: owner `select` on `credit_entries`; ledger and operations are written **only** inside the §2 functions. (`ai_operations` lives in `app`; the owner-visible operation status surface is `GET /api/operations/…`, §2.4.)
 
 ### files (user uploads)
 ```sql
-create table files (
+create table public.files (
   id uuid primary key default gen_random_uuid(),
-  owner_id text not null references profiles(id) on delete cascade,
-  s3_key text not null unique,     -- SERVER-GENERATED: uploads/<uid>/<fileId>.<ext>
+  owner_id text not null references public.profiles(id) on delete cascade,
+  s3_key text not null unique,     -- server-minted: uploads/<uid>/<fileId>.<ext>
+  s3_version_id text,              -- pinned at validation; inference reads THIS version
+  etag text,
   purpose text not null default 'identify',
   status text not null default 'pending' check
     (status in ('pending','uploaded','processed','failed')),
@@ -172,85 +189,109 @@ create table files (
   created_at timestamptz not null default now()
 );
 ```
-Rows are inserted **only by the upload route** (privileged) with a key it generated and bound to the verified session user; `authenticated` gets `select` of own rows only. **A files row is bookkeeping, not S3 authorization**: every later resolve of a `fileId` (identify, signing a GET) re-checks owner + purpose + status, and the route verifies the actual S3 object (size, content signature, decodable image within pixel bounds) before any inference (`07-security.md` §4).
+Rows inserted only by the upload route (privileged, subject validated). A files row is bookkeeping, **not S3 authorization**; every resolve re-checks owner+purpose+status. Upload immutability is enforced, not assumed — §5.
 
 ## 2. Money: the durable-operation contract
 
-The P0 lesson baked in here: *the debit transaction is atomic, but the business operation spans Postgres and an external model call.* So every AI request is a **durable operation** with idempotency, and all money movements hang off it with deterministic ledger ids.
+### 2.1 `public.begin_ai_operation(p_action, p_idem_key)` — race-correct version
+
+Order of operations matters: **tombstone check → price lookup → lock the wallet row → replay lookup under the lock → insert (with conflict arbitration) → debit.** Locking before the replay lookup closes the race where two concurrent requests with the same new key both see "no operation"; the unique-violation handler covers the remaining window.
 
 ```sql
-create function app.begin_ai_operation(
-  p_action text, p_idempotency_key text, p_fingerprint text
-) returns table (operation_id uuid, status text, balance int, replay boolean)
-language plpgsql security definer set search_path = app, public, pg_temp as $$
-declare v_uid text := auth.uid(); v_price int; v_op ai_operations;
+create function public.begin_ai_operation(p_action text, p_idem_key text)
+returns table (operation_id uuid, status text, balance int, replay boolean)
+language plpgsql security definer set search_path = '' as $$
+declare v_uid text; v_price int; v_fp text; v_op app.ai_operations; v_bal int;
 begin
+  v_uid := auth.uid();
   if v_uid is null then raise exception 'NOT_AUTHENTICATED'; end if;
-  select credits into strict v_price from action_prices where action = p_action;
-  -- replay? return the existing operation instead of charging again
-  select * into v_op from ai_operations
-    where owner_id = v_uid and idempotency_key = p_idempotency_key;
+  if exists (select 1 from app.deleted_subjects d where d.subject = v_uid)
+    then raise exception 'ACCOUNT_DELETING'; end if;
+  select credits into v_price from app.action_prices where action = p_action;
+  if not found then raise exception 'UNKNOWN_ACTION'; end if;
+  v_fp := app.canonical_fingerprint(p_action, v_uid, p_idem_key); -- §2.2
+
+  select credit_balance into v_bal from public.profiles
+    where id = v_uid for update;                       -- LOCK FIRST
+  if not found then raise exception 'NO_PROFILE'; end if;
+
+  select * into v_op from app.ai_operations
+    where owner_id = v_uid and idempotency_key = p_idem_key;
   if found then
-    if v_op.payload_fingerprint is distinct from p_fingerprint
+    if v_op.action <> p_action or v_op.payload_fingerprint <> v_fp
       then raise exception 'IDEMPOTENCY_KEY_REUSED'; end if;
-    return query select v_op.id, v_op.status,
-      (select credit_balance from profiles where id = v_uid), true;
-    return;
+    return query select v_op.id, v_op.status, v_bal, true; return;
   end if;
-  perform 1 from profiles where id = v_uid for update;          -- row lock
-  insert into ai_operations (owner_id, action, idempotency_key,
-    payload_fingerprint, credits_charged)
-    values (v_uid, p_action, p_idempotency_key, p_fingerprint, v_price)
-    returning * into v_op;
-  insert into credit_entries (id, owner_id, delta, reason, operation_id)
+
+  if v_bal < v_price then raise exception 'INSUFFICIENT_CREDITS'; end if;
+  begin
+    insert into app.ai_operations (owner_id, action, idempotency_key,
+      payload_fingerprint, credits_charged)
+      values (v_uid, p_action, p_idem_key, v_fp, v_price)
+      returning * into v_op;
+  exception when unique_violation then
+    -- lost a race we couldn't see (e.g., other partition of the lock): replay path
+    select * into strict v_op from app.ai_operations
+      where owner_id = v_uid and idempotency_key = p_idem_key;
+    return query select v_op.id, v_op.status, v_bal, true; return;
+  end;
+  insert into public.credit_entries (id, owner_id, delta, reason, operation_id)
     values ('OP#' || v_op.id, v_uid, -v_price, p_action, v_op.id);
-  update profiles set credit_balance = credit_balance - v_price
-    where id = v_uid and credit_balance >= v_price;
-  if not found then raise exception 'INSUFFICIENT_CREDITS'; end if;
-  return query select v_op.id, v_op.status,
-    (select credit_balance from profiles where id = v_uid), false;
+  update public.profiles set credit_balance = credit_balance - v_price
+    where id = v_uid returning credit_balance into v_bal;
+  return query select v_op.id, 'pending'::text, v_bal, false;
 end $$;
-revoke all on function app.begin_ai_operation from public;
-grant execute on function app.begin_ai_operation to authenticated;
+revoke all on function public.begin_ai_operation(text, text) from public;
+grant execute on function public.begin_ai_operation(text, text) to authenticated;
 ```
 
-Companions (same hardening; **not granted to `authenticated`** — called only by privileged route code after its own validation):
-- `app.finalize_ai_operation(op_id, new_status, result_message_id)` — pending→succeeded/failed only.
-- `app.refund_ai_operation(op_id)` — inserts `REFUND#<op_id>` (+amount = the op's own `credits_charged`, never caller-supplied), flips status to `refunded`; the deterministic id makes a double-refund a primary-key violation, and the op linkage makes refunding someone else's debit impossible.
-- `app.ensure_profile()` / `app.demo_topup()` — grant + balance update in **one transaction, balance conditioned on the ledger insert actually inserting** (`INSERT … ON CONFLICT DO NOTHING` + `IF FOUND`), so retries can't double-credit. Demo top-up id `DEMO#<uid>#<date>` = once per day by construction.
-- `app.recompute_balance(uid)` — admin-only reconciliation: fold ledger → rewrite cache.
+**Required test (not just sequential retry): two simultaneous requests with the same fresh key — exactly one debit commits, and the loser receives the replay response, not an error.**
 
-**Failure matrix this contract covers** (and what it honestly doesn't):
+### 2.2 Canonical fingerprint — server-computed, never client-supplied
 
-| Failure | Outcome |
+`app.canonical_fingerprint` = hash over (action, owner, and the immutable inputs the route resolved: fileId+s3_version_id for identify, conversationId+message text hash for chat, messageId+voice+lang for narrate). The *route* passes resolved inputs; the client sends only its idempotency key. Same key + different action or payload → `IDEMPOTENCY_KEY_REUSED`, never silent reuse.
+
+### 2.3 Operation state machine — execution ownership and arbitration
+
+| Returned state | Route behavior |
 |---|---|
-| Process dies after debit, before inference | Op stays `pending`; a sweep (admin command in MVP) refunds stale pendings |
-| Inference ok, persistence fails | Op `pending` with no result → same reconciliation; client re-poll sees state |
-| Client retries a lost response | Same idempotency key → replay path returns the existing op; **no second debit, no second model call** started by the gate |
-| Two handlers try to refund | `REFUND#<op_id>` PK collision — at most once |
-| Ambiguous provider outcome (network) | **Not** exactly-once at the provider: Bedrock may have billed us. The contract guarantees the *user* is charged at most once and state is visible; provider-side double cost is accepted, monitored risk |
+| `replay=false` (fresh `pending`) | **This request alone owns provider execution.** It invokes the model, persists, finalizes |
+| `replay=true`, `pending` | Return status + operation id. **Never start inference** — the owner (or the sweep) will resolve it |
+| `replay=true`, `succeeded` | Return the stored `result_message_id` content |
+| `replay=true`, `failed`/`refunded` | Return the terminal outcome; a genuinely new attempt requires a **new idempotency key** |
+
+All transitions are **conditional single-statement updates** that arbitrate atomically:
+- `finalize`: `update app.ai_operations set status=$2 … where id=$1 and status='pending'` — 0 rows updated = lost arbitration (e.g., the sweep already refunded); the route then discards its result and reports the refunded state.
+- `refund_ai_operation(op_id)`: locks the op row; allowed transitions `pending→refunded`, `failed→refunded` only; **owner and amount are read from the locked op row** (never parameters — this, plus the deterministic `REFUND#<op_id>` id, is what actually prevents cross-user or double refunds; the prose claim is now backed by a mechanism); balance increment executes only when the refund entry is newly inserted, same transaction.
+- `sweep_stale_operations()`: refunds `pending` ops older than 30 min via the same conditional transition — so a slow handler and the sweep can race, and exactly one wins.
+
+**Honesty boundary preserved:** none of this makes the *provider* exactly-once — an ambiguous network outcome can still bill us twice at Bedrock. The contract guarantees the user is charged at most once and every state is visible.
+
+### 2.4 Operation status surface
+
+`GET /api/operations/{idempotencyKey}` (session-authenticated, owner only): returns `{status, action, resultMessageId?, errorCode?}`. Clients recovering from a dropped stream poll this with backoff (1 s, 2 s, 4 s… capped, up to deadline + 30 s grace); `pending` past that renders "still working — we'll refund if it fails" and stops polling (the sweep settles it). This endpoint is the **only** client recovery path; a final message is never assumed to exist (`05-frontend.md` §5).
+
+### 2.5 Bootstrap helpers
+
+`public.ensure_profile()` / `public.demo_topup()` (granted to `authenticated`, subject = `auth.uid()`, tombstone-checked): one transaction; balance update conditioned on the deterministic ledger insert actually inserting (`on conflict do nothing` + `if found`). Privileged admin variants (`service_role`) take an explicit, route-validated subject parameter — a SigV4 caller has no `auth.uid()`.
 
 ## 3. Geo + vector: recognition ranks POIs, not photos
-
-Candidate query aggregates **best score per POI first** so multiple reference photos of one landmark can't crowd out the true second-best POI (which would fake a good margin):
 
 ```sql
 -- $1 user-photo embedding, $2 lng, $3 lat, $4 radius m
 select p.id, p.name, p.story,
        max(1 - (ph.embedding <=> $1)) as score,
        min(st_distance(p.location, st_makepoint($2,$3)::geography)) as meters
-from pois p
-join poi_photos ph on ph.poi_id = p.id and ph.status = 'ready'
-where p.status = 'published'
+from public.pois p
+join public.poi_photos ph on ph.poi_id = p.id
+  and ph.status = 'ready' and ph.embedding is not null
+where p.status = 'published' and p.story_only = false
   and st_dwithin(p.location, st_makepoint($2,$3)::geography, $4)
 group by p.id, p.name, p.story
 order by score desc
 limit 5;
 ```
-
-Mechanically: an indexed geographic filter followed by exact vector ranking, in one SQL statement; radius widening (500 m → 5 km) is a second execution of the same statement. The decision ladder — including the distinct-POI margin, single-candidate and no-GPS branches — is defined in `04-ai-pipeline.md` §3.2 and consumes `score(top1)`, `score(top2)` from this result.
-
-Run as: privileged (embeddings aren't user-readable), **after** the route validated session + file ownership — see §0.
+(The `ready → embedding not null` invariant is also a table constraint; the filter is belt and braces.) An indexed geographic filter + exact per-POI vector ranking in one statement; radius widening re-executes it. The **ordered** decision rules consume `score(top1)`, `score(top2)` — `04-ai-pipeline.md` §3.2. Runs privileged, after the route validated session + file ownership (§0).
 
 ## 4. Access patterns
 
@@ -258,24 +299,28 @@ Run as: privileged (embeddings aren't user-readable), **after** the route valida
 |---|---|---|
 | Map POIs / near-me | Data API select on `pois` / nearby route | user token (RLS) |
 | My balance, ledger, conversations, messages, files | Data API selects | user token (RLS) |
-| Begin AI operation | `begin_ai_operation` RPC | user token (`auth.uid()`) |
-| Finalize/refund, recognition query, message insert | route code + §2 functions | privileged — route validates ownership itself |
-| Admin catalog CRUD | Data API + admin policies; side-effectful ops via `/api/admin/*` | user token (admin RLS) / privileged for S3+embedding steps |
+| Begin AI operation / bootstrap | `public.*` RPCs | user token (`auth.uid()`) |
+| Finalize/refund/sweep, recognition query, message insert | route code + `service_role` functions | privileged — route validates, passes explicit subject |
+| Operation status | `GET /api/operations/{key}` | session-validated owner |
+| Admin catalog CRUD | Data API (admin RLS); side-effectful ops via `/api/admin/*` | user token / privileged |
 
-## 5. S3 layout (single bucket, Pulumi-created, attached via `integration connect s3`)
+## 5. S3 layout and upload immutability (single bucket, Pulumi-created, versioning ON)
 
 | Prefix | Keys minted by | Read path |
 |---|---|---|
-| `poi-photos/{poiId}/{photoId}.jpg` | admin ingestion route | presigned GET for display; Titan at ingest |
-| `uploads/{userId}/{fileId}.{ext}` | upload route (never the client) | `/api/identify` after §1 files checks; lifecycle-expire 30 days |
-| `audio/{poiId}/{lang}/{voice}/{engine}/{contentHash}.mp3` | narrate route | presigned GET; cache identity includes voice+engine+text hash (`04` §6) |
+| `poi-photos/{poiId}/{photoId}.jpg` | admin ingestion route | presigned GET; Titan at ingest |
+| `uploads/{userId}/{fileId}.{ext}` | upload route only | identify route; lifecycle-expire 30 days |
+| `audio/{poiId}/{lang}/{voice}/{engine}/{hash}.mp3` | narrate route | presigned GET |
 
-Bucket private; all access presigned through route handlers; uploads use short-expiry presigned PUTs to non-overwritable keys, with server-side verification of the landed object before use (`07-security.md` §4). Lifecycle rules live in the Pulumi stack beside the bucket.
+**Byte-substitution defense (server-minted names are not enough — a still-valid presigned PUT can overwrite its own key):**
+1. Presigned PUTs are signed with **`If-None-Match: *`** (S3 conditional writes), so a second PUT to the same key fails instead of replacing the object; expiry ≤ 5 min.
+2. **Bucket versioning is on**; at validation the route records the landed object's `version_id` + `etag` on the files row, and **inference reads exactly that version** — even a successful overwrite cannot change the bytes already validated.
+3. Size/type/pixel verification happens against that pinned version (`07-security.md` §4). Conflict on PUT → client retries via a *new* upload (new key).
 
 ## 6. Seed data
 
-`scripts/seed.ts` + a migration for the `cities` row. Tashkent set: TV Tower, Khast-Imam, Chorsu Bazaar dome, Amir Timur Square, Hotel Uzbekistan, Kosmonavtlar metro mosaics, Navoi Theater, Minor Mosque — 3–5 reference photos each, **license recorded per photo** (`poi_photos.license`), story sources recorded in `pois.sources`.
+`scripts/seed.ts` + a migration for the `cities` row. Tashkent set (TV Tower, Khast-Imam, Chorsu dome, Amir Timur Square, Hotel Uzbekistan, Kosmonavtlar mosaics, Navoi Theater, Minor Mosque), 3–5 reference photos each, `license` per photo, `sources` per story. The **demo seed set ships with an explicit grant** ("seed content may be used to run and evaluate this software; all other CityLore content rights reserved") so running the repo is actually permitted — a blanket all-rights-reserved notice would contradict shipping it.
 
 ## 7. Migration discipline
 
-A website rollback does **not** roll back the database (AWS states this explicitly). Therefore: expand/contract only — additive migration → deploy code reading both → contract migration later; destructive migrations require a manual decision + a fresh export (`08-cost-ops.md` §5). Old code must stay compatible with the expanded schema during each deploy window.
+A website rollback does **not** roll back the database. Expand/contract only: additive migration → deploy code reading both → contract later. Destructive migrations need a manual decision + fresh export (`08-cost-ops.md` §5).

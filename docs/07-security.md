@@ -23,9 +23,9 @@ Principle: **small attack surface by construction, boundaries stated precisely**
 | Integration IAM | Scoped session policies for first-party integrations (pinned model ARNs, one bucket). Adopting Polly (custom) requires full permissions mode + deliberate role narrowing (`02` ADR 12) |
 | UI | Admin routes hidden + layout-guarded — convenience, never the boundary |
 
-### 1.3 No secrets anywhere
-- Browser holds: session cookie + publishable backend key + domain-restricted Amazon Location API key (tiles only, usage-capped). Nothing else.
-- Server code holds **zero** AWS keys: `fromNodeProviderChain()` resolves the deployment's IAM role on Amplify, local profile in dev.
+### 1.3 No embedded or long-lived secrets (stated precisely)
+- Browser holds: the Better Auth session (cookie or token **per the actually-selected auth mode** — storage written down and verified on the hosted URL, W1), the publishable backend key, and a domain-restricted Amazon Location API key (tiles only, usage-capped).
+- Server code embeds **no long-lived AWS keys**; at runtime it *does* hold short-lived temporary AWS credentials — `fromNodeProviderChain()` resolves the deployment's IAM role on Amplify, local profile in dev. "No keys in code" ≠ "no credentials at runtime."
 - Config secrets (if any) referenced as `${env:NAME}` in `amplify.jsonc`, never committed values.
 - `role` and `credit_balance` columns have no client-writable path (column grants + RLS); admin promotion happens only by migration/manual `service_role` action.
 
@@ -62,7 +62,8 @@ Ledger append-only; clients hold `select` only — no mint path exists. Refunds 
 
 ## 4. Uploads — server-enforced constraints (client checks are UX, not security)
 
-- **Keys:** server-minted (`uploads/<uid>/<fileId>.<ext>`), bound to the verified session user in the `files` row, non-overwritable for processing, presigned PUT with short expiry.
+- **Keys:** server-minted (`uploads/<uid>/<fileId>.<ext>`), bound to the verified session user in the `files` row, presigned PUT with ≤ 5 min expiry.
+- **Immutability is a mechanism, not a naming convention.** A still-valid presigned PUT can overwrite its own key (S3 replaces objects on repeat upload), so: PUTs are signed with **`If-None-Match: *`** (S3 conditional writes — a second PUT fails instead of replacing); **bucket versioning is on** and validation records the landed object's `version_id`/`etag` on the files row; **inference reads exactly that pinned version** — validated bytes cannot be swapped post-validation (`03-data-model.md` §5).
 - **Size:** a client-side 8 MB check is bypassable, and a PUT presign does not reliably enforce a size range — so the server **verifies the landed object** (HEAD: actual size, content type) and validates content signature + decodes dimensions with a **bounded-pixel** limit before any inference (decompression/memory abuse guard). Unsupported/oversized → `files.status = failed`, object deleted.
 - **Transport:** uploads go **direct to S3** — Gen 3 caps SSR request bodies at 6 MB, so route handlers accept identifiers and metadata only, and fetch bounded objects from S3 themselves.
 - **Quotas:** per-user upload count/bytes per day; 30-day lifecycle expiry on the uploads prefix.
@@ -72,7 +73,7 @@ Ledger append-only; clients hold `select` only — no mint path exists. Refunds 
 - PII inventory: email (auth), photos (private S3, 30-day TTL on uploads; **EXIF may carry location** — stripped from derivatives), coordinates (transient request inputs, never stored on messages), chat history (owner-scoped). No trackers in MVP.
 - **"No trackers" ≠ "no third-party processing."** The privacy note discloses: Bedrock processes messages/photos for inference, Amazon Location serves map tiles, and browser speech recognition may send audio to the browser vendor. Provider retention statements are quoted from current provider docs at write time, not generalized ("not used for training" is not "nothing retained").
 - Encryption at rest: managed Postgres/S3 defaults; in transit TLS everywhere. CMKs = enterprise roadmap.
-- **Delete my account** ships in MVP as a **retryable workflow**, not one call: DB cascade from profile (FK `on delete cascade`) → S3 cleanup (uploads + private audio, from a manifest captured before the cascade drops keys) → Better Auth user deletion (not automatic from the profile) — each step idempotent, resumable on failure. Honest caveat in the note: export snapshots and lifecycle windows mean deletion from backups follows retention, not the button press.
+- **Delete my account** ships in MVP as a **tombstone-first, retryable workflow** — deletion must disable admission *before* anything cascades, or a mid-failure user could sign back in and `ensure_profile()` would resurrect them with a fresh grant, racing the cleanup: (1) write the subject to `app.deleted_subjects` **with the cleanup manifest (S3 keys etc.) captured now** — this table survives every cascade and is the job's progress record; (2) admission, bootstrap, and uploads all refuse tombstoned subjects (`03-data-model.md` §2.1/§2.5); (3) revoke/invalidate sessions; (4) reconcile in-flight operations; (5) S3 cleanup from the manifest; (6) delete the Better Auth user (not automatic from the profile); (7) cascade the profile row. Each step idempotent and resumable. Honest caveat in the note: export snapshots and lifecycle windows mean deletion from backups follows retention, not the button press.
 - Narration audio is private (presigned GET per request) — a hash-named key is not an authorization model, so no shared public CDN path for chat-derived audio.
 - Logs: structured JSON, **no message bodies or photo bytes** — ids and metrics only.
 

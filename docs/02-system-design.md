@@ -4,7 +4,7 @@
 
 ## 1. Architecture at a glance
 
-Serverless, scale-to-zero (backend sleeps after 5 min idle), everything defined in the repo: `amplify.jsonc` + `migrations/*.sql` are the backend; a tiny Pulumi stack owns the two resources Amplify explicitly does not manage.
+Serverless, scale-to-zero (backend sleeps after 5 min idle), everything defined in the repo: `amplify.jsonc` + `migrations/*.sql` are the backend; a small Pulumi stack (planned from W1 — nothing is provisioned yet) owns the resources Amplify explicitly does not manage: the S3 bucket, AWS Budgets, CloudWatch alarms/dashboard, and the synthetic-check schedule (`08-cost-ops.md` §4).
 
 ```mermaid
 flowchart TB
@@ -32,7 +32,7 @@ flowchart TB
     end
 
     LOC[Amazon Location Service<br/>map tiles, API key]
-    PUL[Pulumi mini-stack Python:<br/>S3 bucket, AWS Budgets]
+    PUL[Pulumi stack Python:<br/>S3 bucket, Budgets,<br/>alarms/dashboard, synthetic check]
 
     POLLY[Amazon Polly<br/>narration — upgrade path,<br/>browser TTS is MVP default]
 
@@ -55,7 +55,7 @@ flowchart TB
 | # | Decision | Choice | Rejected | Why |
 |---|---|---|---|---|
 | 1 | App IaC | **Amplify Gen 3** (`amplify.jsonc` + SQL migrations in git) | Gen 2 (TS/CDK), console clicking | The event's required platform *is* Gen 3 ("the new AWS Amplify"); repo stays the single source of truth |
-| 2 | Out-of-band IaC | **Pulumi (Python) mini-stack**: S3 bucket, AWS Budgets alarms | CLI one-offs | Amplify integrations *attach to* existing resources — "Amplify doesn't create, change or delete the resource." Something must own them reproducibly; this scopes Pulumi to exactly what Amplify won't do (original req. 6, right-sized) |
+| 2 | Out-of-band IaC | **Pulumi (Python) stack**: S3 bucket, AWS Budgets, CloudWatch alarms/dashboard, synthetic-check schedule (scope matches `08-cost-ops.md` §4) | CLI one-offs | Amplify integrations *attach to* existing resources — "Amplify doesn't create, change or delete the resource." Something must own them reproducibly; this scopes Pulumi to exactly what Amplify won't do (original req. 6, right-sized) |
 | 3 | Language | **TypeScript end-to-end** (Next.js route handlers) | Go services | Gen 3 server logic = framework route handlers deployed with the app; Go would mean separate SAM Lambdas for no measured benefit. Go's seam: roadmap |
 | 4 | Database | **Gen 3 managed Postgres 17 + pgvector + PostGIS** | DynamoDB, RDS we run | It's the platform's native store, included in the free plan, and strictly better for us: geo queries (PostGIS), vector similarity (pgvector), transactions for the credit ledger, RLS for authz. (The original RDS wish — granted by the platform, without the idle bill) |
 | 5 | API | **Data API (PostgREST) for CRUD reads/writes under RLS; route handlers for AI, credits, uploads** | Custom GraphQL | Data API is generated + policy-enforced; route handlers own anything with money or model calls |
@@ -76,7 +76,7 @@ flowchart TB
 The arrows in the diagram show dependencies; **this is the execution order**, and it is the same for chat, identify, and narrate:
 
 1. **Validate** the session and every referenced resource (conversation/file ownership — explicitly, since this path may run privileged).
-2. **Begin the durable operation**: `begin_ai_operation(action, idempotencyKey, fingerprint)` as the user — one transaction that creates/reuses the operation record and reserves credits (price comes from the server-side `action_prices` table). Replayed key → the existing operation returns; insufficient balance → typed 402, **no model call ever starts**.
+2. **Begin the durable operation**: `public.begin_ai_operation(action, idempotencyKey)` as the user (the fingerprint is computed server-side from the resolved inputs — the Data API exposes only `public` functions, so this is the one money RPC in `public`; internals live in the private `app` schema, `03-data-model.md` §0). One transaction creates/reuses the operation and reserves credits from the server-side price list; also reserves against the **global provider budget** (`08-cost-ops.md` §3). Replay → the existing operation's state returns (fresh-`pending` creator alone owns provider execution — state machine in `03` §2.3); insufficient balance → typed 402, **no model call ever starts**.
 3. **Invoke the provider** with a bounded deadline (25 s) and bounded retries *only before first output*.
 4. **Persist the result** and finalize the operation (`pending → succeeded/failed`).
 5. **Deliver**: stream events to the client (chat streams during step 3–4; delivery and persistence overlap — a token the user saw is not yet durable until step 4 completes). On failure: refund is linked to the operation (`REFUND#<opId>`, at-most-once); on a dropped connection the client re-queries **operation state** by idempotency key instead of re-firing inference. Stale `pending` operations are reconciled by an admin sweep (MVP).
@@ -109,7 +109,7 @@ Consequences: keep preview traffic frugal during judging weeks, delete unused br
 
 ```
 amplify.jsonc             # backend config: auth providers, extensions, env refs
-migrations/               # SQL: schema, RLS policies, functions (spend_credits…)
+migrations/               # SQL: schema, RLS policies, functions (begin_ai_operation…)
 pulumi/                   # Python mini-stack: S3 bucket, AWS Budgets
 src/
   app/
@@ -130,7 +130,7 @@ docs/
 - **Browser path:** `components → lib/hooks → HTTP (/api/*) or Data API client`. Client code never imports server modules.
 - **Server path:** `app/api routes → server/core (domain services) → provider/database adapters`.
 
-Shared between them: DTO/type definitions and genuinely pure utilities only, in a dedicated `src/shared/` (no credentials, no providers, no Node APIs). Everything under `src/server/` is marked server-only (`import 'server-only'`) so a client import fails at build time — "domain code imports no framework" is true, but that never made it safe to ship to browsers, so the boundary is enforced, not advertised. Route handlers stay thin (validate → core call → response); interfaces only where variation is real (`StoryModel`, `Embedder`, `TTS`).
+Shared between them: DTO/type definitions and genuinely pure utilities only, in a dedicated `src/shared/` (no credentials, no providers, no Node APIs). Everything under `src/server/` carries the `import 'server-only'` build marker so a client import fails at build time. To be precise about "framework-free": the marker is a one-line build guard, not runtime framework logic — `server/core`'s *domain logic* stays free of framework APIs (testable in plain vitest), while `server/adapters` may use SDKs freely; both are server-only. Route handlers stay thin (validate → core call → response); interfaces only where variation is real (`StoryModel`, `Embedder`, `TTS`).
 
 ## 6. 12-Factor compliance
 
@@ -160,11 +160,11 @@ Shared between them: DTO/type definitions and genuinely pure utilities only, in 
 
 | Future need | Seam |
 |---|---|
-| Native apps | Same Better Auth + Data API + routes; `server/core` untouched |
+| Native apps | Reuse the Better Auth + Data API + routes contracts — a goal to prove with a native auth prototype, not a zero-change guarantee (`09-roadmap.md`) |
 | More cities | `city_id` on every POI; admin picker |
-| Payments | Stripe webhook route → `PURCHASE` ledger entries (schema ready) |
+| Payments | Stripe webhook route → `PURCHASE` ledger entries — the enum is a schema slot; real payment readiness is defined in `09-roadmap.md` |
 | Catalog growth | pgvector already scales past any MVP number; add an ANN (HNSW) index when *measured* latency/recall on the real catalog demands it |
 | Richer RAG | Swap `assembleContext()` to pgvector text-embedding retrieval over story chunks — same database |
 | Async/heavy jobs | Gen 3's documented SAM Lambda path (events, schedules) |
 | Go hot path | A route's logic re-homed behind the same HTTP contract |
-| Platform infra | The Pulumi stack grows (multi-account, log archiving) — it already exists |
+| Platform infra | The Pulumi stack grows (multi-account, log archiving) — it exists from W1 as the ops-resources home |
