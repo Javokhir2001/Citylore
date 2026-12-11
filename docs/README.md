@@ -1,0 +1,28 @@
+# CityLore AI — Design Docs
+
+**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace. Built for the AWS "Amplify Your Ideas" hackathon (deadline **Jan 15, 2027**), designed as a real product.
+
+> **Status: design phase.** These documents are *proposed architecture* — nothing here is implemented, deployed, benchmarked, or security-tested yet.
+> **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).
+> **Unverified assumptions, each with an owned task:** recognition accuracy (holdout evaluation, W2 — `04` §3.4), hosted auth/session behavior (W1), Polly permissions path (W1 spike), all cost figures (estimates until measured — `08`). Contest Rules details are confirmed (`00` §1.1).
+> **Known limitations:** no payments (demo top-up only), one city, bearing-not-navigation, login required for AI features. This block is updated as items move to *verified*; a separate application README (quickstart, live URL, license, demo access) ships with the submission.
+
+## Reading order
+
+| Doc | What's inside |
+|---|---|
+| [00-hackathon.md](00-hackathon.md) | Event rules digest, compliance checklist, judging strategy, 5-week sprint plan |
+| [01-product.md](01-product.md) | Problem, personas, MVP scope (3 pages + admin), credit economy, YAGNI ledger |
+| [02-system-design.md](02-system-design.md) | Amplify **Gen 3** architecture, ADRs (incl. the scoped Pulumi role and deferred Go), request flows, repo layout, 12-factor + Well-Architected mapping, extensibility seams |
+| [03-data-model.md](03-data-model.md) | Postgres schema (PostGIS + pgvector), RLS policies, credit-ledger transactions (`spend_credits`), the one-query recognition SQL, S3 layout |
+| [04-ai-pipeline.md](04-ai-pipeline.md) | Chat pipeline (SSE streaming), photo recognition (geo-filter + Titan embeddings + Claude vision), RAG-lite grounding, voice, AI cost/abuse controls |
+| [05-frontend.md](05-frontend.md) | Next.js + Tailwind architecture, routes, components, app-like UX rules, state/error conventions, testing |
+| [06-admin-panel.md](06-admin-panel.md) | Content-ops panel: POI editor, "remember this" photo ingestion UX, integrity rules |
+| [07-security.md](07-security.md) | Auth layers, threat model (STRIDE), LLM-specific risks, privacy |
+| [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
+| [09-roadmap.md](09-roadmap.md) | Post-hackathon phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
+| [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after (open locally in a browser, or via the hosted copy — repo hosts render HTML as source) |
+
+## The architecture in one paragraph
+
+Next.js + Tailwind on **AWS Amplify Gen 3** ("the new Amplify"): managed **PostgreSQL 17** with **PostGIS + pgvector**, managed passwordless auth (Better Auth), a PostgREST data API under **row-level security** for user-scoped access (privileged routes validate ownership explicitly — `service_role` bypasses RLS), and server logic as Next.js route handlers — all defined in the repo (`amplify.jsonc` + SQL migrations). AI = **Bedrock** via the first-party integration: Claude Haiku-class for chat/stories/vision, Titan Multimodal Embeddings for photo recognition — an indexed PostGIS filter narrows candidates by GPS and pgvector ranks reference images in the same database and statement, **avoiding a separate vector service and custom landmark-model training** (reference-photo curation, threshold calibration, and evaluation still required). Maps via **Amazon Location Service**; narration is browser TTS with a cached-Polly upgrade path. A small **Pulumi** stack owns what Amplify won't create (S3 bucket, Budgets, alarms/dashboard). **No dedicated always-on compute** — the backend sleeps when idle (storage and usage-based services still bill). Every traveler AI call passes a transactional, idempotent **credit gate**; wallets are user-level admission control, layered with global allowances, rate limits, and independent budget monitoring.

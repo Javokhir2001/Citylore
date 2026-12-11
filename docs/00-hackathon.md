@@ -1,0 +1,116 @@
+# CityLore AI — Hackathon Compliance & Strategy
+
+**Event:** "Amplify Your Ideas" — AWS Builder Center hackathon
+**URL:** https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae
+**Window:** Dec 7, 2026 5:00 PM PST → **Jan 15, 2027 11:59 PM PST** (submission deadline)
+**Category we enter:** `#commercial-potential` (exactly one tag allowed; 2 winners per category)
+
+---
+
+## 1. Hard submission requirements (all mandatory)
+
+| # | Requirement | Our plan | Status |
+|---|---|---|---|
+| 1 | **Agent Toolkit proof** — proof the Amplify skill was installed in the AWS Agent Toolkit and used to build the app | `aws agent-toolkit add-skill --skill-name aws-amplify` (installs into Claude Code) **before writing the first line of app code**; capture install + usage evidence; reference it in the article and README | ☐ |
+| 2 | **Amplify deployment** — web app deployed on AWS Amplify, built on the Amplify **free tier** | **Amplify Gen 3** ("the new AWS Amplify"): managed Postgres backend + hosting, Basic ($0) plan. Free-plan traps (7-day backend pause) handled in `08-cost-ops.md` §1 | ☐ |
+| 3 | **Live app** — per the Terms: *"live and publicly reachable by judges **and the AI scoring system**"*; *"Apps that are not live do not move on to judging"* | Public landing page at the root (no login wall), demo credentials in the README, `main` frozen from Jan 14, daily smoke-test through judging | ☐ |
+| 4 | **GitHub repo** with app code and README — **public, OSI license** (§1.1) | This repo, **AGPL-3.0** (OSI-approved; chosen deliberately for the business — see §1.3), public before submission; README with quickstart, architecture diagram, screenshots, demo credentials | ☐ |
+| 5 | **Demo video < 3 min**, public on a named platform, **verbal competition mention, description starts `#AWSAmplifyCompetition`** (§1.1) | YouTube; script around the "3 hours between flights" story: map → photo → story → voice in one continuous flow | ☐ |
+| 6 | **Article, 500+ words on AWS Builder Center** — per the Terms, must include: (a) overview + problem, (b) "aha" moment, (c) community tip/resource, (d) lessons + what we'd do differently, (e) **cost of running the app**, (f) **the designated category**, (g) **links to live app, repo, and video** | Draft alongside development; cost section = measured numbers from `08-cost-ops.md` dashboards | ☐ |
+| 7 | **One category tag** | `#commercial-potential` | ☐ |
+| 8 | **Original work** — "an app that has not been published before" | Greenfield; nothing published previously | ☑ |
+
+### 1.1 From the full Rules — **confirmed** (verified by the design reviewer with browser access to the Rules panel; the Terms don't render to automated fetches)
+
+| Rule | Our compliance | Status |
+|---|---|---|
+| Repo must be **public** with an **OSI-approved license** | **AGPL-3.0** at repo root; repo flipped public before submission | ☑ adopted |
+| Article published **on AWS Builder Center**, linking app + repo + video | Article written there, all three links in it | ☑ adopted |
+| Video **verbally mentions the competition**; description **begins with `#AWSAmplifyCompetition`** | In the video script + upload checklist (first line of description) | ☑ adopted |
+| Video **publicly hosted on named platforms** | YouTube, public | ☑ adopted |
+| **Team ≤ 5; one entry** per person/team | Solo, one entry | ☑ |
+| Judging window **Jan 16 – Feb 12, 2027**; app available throughout | Keep the live URL up and monitored through the week of Feb 22 (gate announcements) to be safe | ☑ adopted |
+| Excluded-countries list | Uzbekistan not excluded; personal eligibility (age, employment) confirmed by the author | ☑ |
+
+### 1.2 Judging access — tiered by evaluator capability
+
+The Terms require the app be *"live and publicly reachable by judges and the AI scoring system."* How the AI scorer works is **not published** — so we design for the weakest plausible client and upward, without exposing metered inference publicly:
+
+| Tier | Evaluator it serves | What they get | Cost/abuse surface |
+|---|---|---|---|
+| 0 — Root landing page | A plain HTTP fetch that executes no JS (the likely AI-scorer baseline) | **Static/SSR HTML with real text**: pitch, screenshots, embedded demo video, architecture, repo/article links. `robots.txt` allows crawling; no bot-blocking on public pages; first paint independent of the (possibly sleeping) backend | None — static |
+| 1 — Public `/demo` tour | Browsing agents, impatient humans | Read-only guided tour in the real UI: seeded map + a scripted golden-path walkthrough (sample photo → recognition → story) as **clearly-labeled recorded examples** | None — no auth, no credits, no Bedrock calls |
+| 2 — Demo credentials | Human judges, capable agents | The real app: 3–5 pre-credited judge accounts, credentials in README + article; flagged demo users with a capped, daily-auto-topped allowance outside normal signup economics | Bounded by the demo-user allowance; also sidesteps the 100-OTP-emails/day ceiling (judges log in, never sign up) |
+
+**Deliberately not done:** anonymous access to live inference during judging — an unauthenticated Bedrock endpoint while 2,500 participants browse each other's projects is an open wallet (`07-security.md` §2). Public anonymous map *browsing* stays a deferred product tradeoff (`01-product.md` §4.3). We also do not tailor to an assumed scorer implementation — the tiers are good product surface regardless (`§3.4` note).
+
+### 1.3 License strategy (business-compatible open source)
+
+Decision: **AGPL-3.0** for the public submission repo. Rationale and rules of the road:
+- The license binds *recipients*, not the copyright owner — the author can develop privately, relicense future versions, and sell proprietary licenses at any time. The published snapshot stays open forever for whoever copied it; that's the irreversible part.
+- AGPL's network clause means a competitor running a modified CityLore as a service must publish their modifications — the standard commercial-open-source deterrent, fully OSI-approved.
+- **No outside contributions** are merged into the public repo without a CLA (otherwise future relicensing needs every contributor's consent). Easiest MVP policy: issues welcome, PRs closed with thanks.
+- **Content ≠ code:** stories, photos, and real catalog data are *not* under AGPL — the repo carries only a small demo seed set with an explicit notice ("CityLore content © all rights reserved; the code license does not cover `content/`"). Real catalog, user data, secrets: never in the repo.
+- Post-competition: keep the repo public through the judging window and winner announcement (week of Feb 22), then **archive it** with a "development continues privately" note and move on in a private repo.
+
+## 2. Judging gates & timeline
+
+| Gate | When | What |
+|---|---|---|
+| Submission due | **Jan 15** | Everything in §1 complete |
+| Gate 1 — AI + human scoring | week of Jan 18 | Top 100 → semi-finalists |
+| Gate 2 — human judging | week of Jan 25 | AWS experts pick 50 finalists |
+| Finalist revisions | week of Feb 1 | Judge feedback + **one week to refine** |
+| Gate 3 — human judging | week of Feb 8 | 10 winners (2 per category) |
+| Winners announced | week of Feb 22 | Champion: $15k + $5k credits; Runner-up: $5k + $5k credits |
+
+**Implication of Gate 1 including AI scoring:** the repo, README, and article must be *machine-readable quality* — clear structure, explicit architecture description, no dead links. (What documents the scorer reads, and how, is **not published** — good documentation is justified on its own merits, not on assumed knowledge of the scoring implementation.)
+
+## 3. Judging criteria → how CityLore scores (25% each)
+
+### 3.1 Technical innovation & originality
+*"How fresh the idea is and how creatively it uses Amplify and other AWS services."*
+
+Our story: **the new Amplify (Gen 3) used to its full depth** — managed Postgres pushed through its pgvector + PostGIS extensions, RLS as the authz layer, both first-party integrations (Bedrock, S3), passwordless Better Auth — plus Amazon Location (maps) and Polly (narration).
+The novel bit to lead with: **geo-filtered multimodal recognition** — an indexed PostGIS filter narrows candidates by GPS and pgvector ranks them against admin-taught photo embeddings in the same SQL statement; no separate vector service, no custom model training (curation, calibration and evaluation still required — and the evaluation results become article material), pennies per photo.
+
+### 3.2 Craft & execution
+*"Clean, responsive UI, error handling, well-organized repo, README."*
+
+- Mobile-app-feel web UI that is also flawless on desktop (judges will open it on a laptop).
+- Every failure mode handled visibly: offline, denied GPS, no credits, Bedrock throttle, unrecognized photo.
+- Repo organized per `02-system-design.md`; README with architecture diagram and 2-minute local setup.
+
+### 3.3 Usefulness & impact
+*"Solves a real problem for real people in its category."*
+
+The pitch: solo travelers and layover tourists don't book group tours — CityLore turns any 3-hour gap into a self-paced guided tour. Commercial potential is explicit: the **credit system is the monetization**, live in the demo, not a slide.
+
+### 3.4 Creativity & storytelling
+*"How clearly the article and demo video explain the idea, the build, and what you learned."*
+
+- Video: one continuous narrative (land in Tashkent → open map → walk to TV Tower → snap photo → hear the story → run out of credits → top-up screen = business model shown, not told).
+- Article: build honestly around the Agent Toolkit workflow (that's requirement #1 anyway) and the geo+embeddings "aha" moment.
+
+## 4. Rules-driven architecture constraints (decided)
+
+These decisions were made **because of the event rules** and are logged in `02-system-design.md` §ADR:
+
+1. **Amplify Gen 3 is the platform and the IaC** (`amplify.jsonc` + SQL migrations in git). **Pulumi (Python) survives in a deliberately tiny role:** the S3 bucket and AWS Budgets — the resources Amplify's integrations attach to but explicitly do not create. Everything else Pulumi could do is deferred (`09-roadmap.md`).
+2. **No Go for the hackathon.** Gen 3 server logic = Next.js route handlers deployed with the app. One language front-to-back maximizes velocity; the latency bottleneck is Bedrock inference, not runtime speed.
+3. **Postgres, but the managed Gen 3 one — not RDS we operate.** Included in the free plan, sleeps after 5 min idle, and brings pgvector + PostGIS, which our recognition feature is built on.
+4. **Free-tier discipline.** Variable costs (Bedrock, maps, email) are controlled by layered admission controls — the user wallet is one layer, not the whole mechanism (`07-security.md` §2). A mid-judging plan upgrade is **not assumed permissible**: organizer confirmation is an open question (`08-cost-ops.md` §1).
+
+## 5. Sprint plan (5 weeks, solo)
+
+Reordered after design review: **the distinctive risk (recognition accuracy) and the platform seam move to the front**; voice/IaC polish moves back.
+
+| Week | Deliverable |
+|---|---|
+| W1 (Dec 10–14) | **Prove the platform seam, nothing optional:** Amplify skill via Agent Toolkit (proof captured); pinned supported Next.js version; `create` + first CLI deploy; **deployed OTP sign-in + session verified on the hosted URL**; one user-scoped read through RLS; one protected streaming route; both Bedrock model permissions (text/vision + Titan) + first real invokes; bounded direct-to-S3 upload; Budgets up (Pulumi). Rules matrix confirmed in browser (§1.1) |
+| W2 (Dec 15–21) | **Recognition spike with evaluation** (`04` §3.4): ingest seed landmarks, run the holdout benchmark, decide thresholds — *if accuracy disappoints, this is when we still have time to adapt the product*. Data model migrations + money functions with negative tests |
+| W3 (Dec 22–28) | Golden path end-to-end: map page (seeded POIs) → chat with streaming + durable operations → identify flow → profile/ledger. Public landing page |
+| W4 (Dec 29–Jan 4) | Admin panel (draft/publish, resumable ingestion, provenance); failure-state hardening (negative E2E list, `05` §8); voice (browser first; Polly only if the permissions spike passed) |
+| W5 (Jan 5–14) | Cross-device QA, restore drill, judge demo accounts (tier 2), `/demo` guided tour from real recorded outputs (tier 1), crawlability check (fetch root with curl — real text must come back), demo video, Builder Center article, README; **submit Jan 13–14 (buffer)** |
+
+**Rule of the sprint:** anything not needed for *Login → map → ask/snap → story → credits decrement, surviving retries and failures* is a W4+ item or a roadmap item.

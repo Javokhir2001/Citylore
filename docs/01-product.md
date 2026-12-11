@@ -1,0 +1,103 @@
+# CityLore AI — Product Definition
+
+## 1. One-liner
+
+**CityLore AI is a personal AI tour guide in your pocket: open the map, point your camera, and the city tells you its stories — at your own pace, no group tour required.**
+
+## 2. Problem
+
+- Group tours are scheduled, slow, expensive, and social when you don't want them to be.
+- Solo travelers and layover tourists (3 hours between flights) have dead time they'd love to spend meaningfully but can't commit to a tour's schedule.
+- Googling "what is this building" mid-walk is slow, fragmented, and gives Wikipedia prose, not stories.
+
+## 3. Target users
+
+| Persona | Situation | What they need |
+|---|---|---|
+| **Layover Lena** | 3–6 hours between flights in a city she's never seen | A pre-filtered map of what's worth seeing **once she's in the center**, and instant context on what she's looking at. *Honest scope note: MVP does not plan the layover itself (transit times, opening hours, return buffers) — it makes the time in the city richer. The layover-itinerary planner is the roadmap's agentic feature, and marketing copy must not promise it early* |
+| **Solo Sam** | Traveling alone, hates group tours | Self-paced exploration with depth on demand |
+| **Curious local** | Lives in the city, never knew the stories | Rediscovery of their own streets |
+
+Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, Amir Timur Square, metro-station mosaics — visually distinctive, underserved by tour content, and we can curate it with first-hand quality).
+
+## 4. MVP scope (hackathon build)
+
+**The golden path:** Login → see curated POIs on the map → either ask a question in chat or snap a photo → get a story (text, optionally spoken) → watch credits decrement → hit the limit → see the top-up screen (demo: button grants demo credits).
+
+### 4.0 Two public surfaces (no auth)
+
+- **Landing page** (root): static/SSR, crawlable, states the product with screenshots + demo video; the judged URL is never a login wall. Fast even when the backend sleeps.
+- **`/demo` guided tour:** the real UI, read-only — seeded map + a scripted golden-path walkthrough with recorded recognition/story examples, labeled as such. Doubles as the marketing page after the competition.
+
+Both serve judges/AI scoring (`00-hackathon.md` §1.2) and cost nothing per view.
+
+### 4.1 Three pages + one closed panel (login required)
+
+1. **Map / Navigator** (`/map`, default after login)
+   - Full-screen map (Amazon Location Service + MapLibre), user's live position, POI markers.
+   - Tap a marker → bottom sheet: photo, 1-line hook, distance, two actions: *Tell me the story* (deep-links to chat with context) and *Point me there* — labeled in-app as **"direction & approximate distance"**, never "navigation": it's a straight-line bearing (turn-by-turn is roadmap, and pretending otherwise strands people behind a fence).
+   - "Near me" ribbon: horizontally scrollable cards of the closest POIs.
+
+2. **Chat / Guide** (`/chat`)
+   - Text input, camera/photo upload button, mic button.
+   - Streaming responses from Bedrock (Claude), rendered as story cards.
+   - Photo message → recognition pipeline (`04-ai-pipeline.md`) → "📍 This is the Tashkent TV Tower" header + story.
+   - Voice in: browser SpeechRecognition (free). Voice out: play-button on any story — Amazon Polly narration (stretch: auto-play "walking mode").
+   - Every AI action shows its credit price before/after; running balance visible in the header.
+
+3. **Profile** (`/profile`)
+   - Credit balance + transaction history (ledger, not just a number — this is the commercial-potential exhibit).
+   - "Get demo credits" button (demo stand-in for purchase; Stripe is roadmap).
+   - Language preference (stories are generated, so any Claude-supported language is nearly free to offer — EN/RU/UZ at launch), sign-out, delete account.
+
+4. **Admin panel** (`/admin`, admin role only, hidden from nav)
+   - POI CRUD: name, coordinates (map-click or EXIF from photo), category, story content (the curated lore), photos.
+   - Photo upload triggers the embedding ingestion pipeline ("remember this" — see `04-ai-pipeline.md` §3).
+   - POI list with publish/unpublish toggle.
+
+### 4.2 Credit system (core mechanic, not an afterthought)
+
+| Action | Credits |
+|---|---|
+| Sign-up grant | 20 |
+| Chat message (text) | 1 |
+| Photo recognition | 2 |
+| Narration — browser TTS (MVP), or any **cached** Polly audio | 0 (cache is checked **before** charging) |
+| Narration — Polly synthesis (cache miss, if Polly is adopted) | 1 |
+| Map browsing, POI sheets, profile | 0 (free — hooks before the paywall) |
+
+Prices live server-side (`action_prices` table); the client never supplies a price.
+
+- Balance hits 0 → AI features return a friendly paywall card; map stays fully usable.
+- Enforcement is **server-side** (a single Postgres transaction decrements the balance before any Bedrock call) — the client only displays. See `03-data-model.md` §2 and `07-security.md`.
+- Why credits and not a subscription: matches tourist usage (bursty, one city, one weekend), meters our only real variable cost (Bedrock tokens) 1:1, and demos the business model inside the 3-minute video.
+
+### 4.3 Explicitly OUT of MVP (YAGNI ledger)
+
+Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
+
+- Native mobile apps (React Native/Capacitor later; PWA now)
+- Turn-by-turn routing, offline maps, layover itinerary planning (the agentic feature)
+- Real payments (Stripe)
+- **Anonymous (no-login) map browsing** — a real product tradeoff (lower friction, better judge access) vs. deliberate `anon` RLS policies + an anonymous-abuse plan. Deferred; judges get a public landing page + demo credentials instead (`00-hackathon.md` §1.2)
+- Social features, reviews, user-generated POIs
+- Multi-city management UI (data model supports `cityId` from day one; UI doesn't)
+- Push notifications / geofenced "you're near a story" alerts (killer feature — but native-adjacent; roadmap)
+- AR overlays
+- Any separate vector service or ANN index (exact pgvector scan until *measured* latency/recall demands otherwise)
+- Go services; Pulumi beyond its declared ops scope (`08-cost-ops.md` §4)
+
+**Priority order inside MVP when time runs short** (review-driven, explicit): correctness of money + authorization → recognition quality + honest uncertainty → golden-path reliability under failure → admin essentials → presentation polish → voice → animations/PWA extras → third language. Account deletion is privacy-required and stays; cosmetics go first.
+
+## 5. UX principles
+
+1. **Mobile-app feel, web reach.** Bottom tab bar, bottom sheets, thumb-zone actions, spring transitions, safe-area insets, installable PWA. On desktop the same layout centers into a phone-proportioned column with the map allowed to breathe full-bleed — intentional, not stretched mobile.
+2. **Never block the wanderer.** Map and POI browsing work with zero credits and degraded GPS. AI is the premium layer, not the floor.
+3. **Every wait is narrated.** Streaming tokens, skeleton cards, upload progress. Nothing spins silently (Bedrock p95 latency is the UX risk; streaming hides it).
+4. **Errors are part of the script.** Denied location → "drop a pin where you are." Unrecognized photo → "I'm not sure, but here's what's near you." No credits → warm upsell, not a wall of red.
+
+## 6. Success criteria
+
+**Hackathon:** every §1 checkbox in `00-hackathon.md` green; golden path survives a cold run on a judge's laptop and a mid-range Android phone; article's cost section shows a monthly bill a judge would call "impressively small."
+
+**Startup (what credits do and don't prove):** the wallet demonstrates *packaging*, not willingness to pay — a demo top-up is not revenue, and 10 credits spent can mean delight or repeated failure. Primary evidence we collect instead: travelers complete the discovery flow unassisted; identifications are *successful* (confirmed, not corrected); facts are rated useful; explicit "would you pay?" feedback. Admin-side: a new POI with photos live in under 5 minutes, repeatedly.
