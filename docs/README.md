@@ -1,17 +1,16 @@
 # CityLore AI — Design Docs
 
-**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace. Designed as a real product; competition-specific compliance (current target and any future events) is quarantined in [00-hackathon.md](00-hackathon.md) so the rest of these docs stay event-agnostic.
+**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace.
 
-> **Status: design phase.** These documents are *proposed architecture* — nothing here is implemented, deployed, benchmarked, or security-tested yet.
+> **Status:** these documents describe the proposed architecture. The initial catalog migrations, nearby lookup and tests are implemented; the remaining features and hosted integrations are not yet verified. See the root README for the runnable scope.
 > **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).
-> **Unverified assumptions, each with an owned task:** recognition accuracy (holdout evaluation, W2 — `04` §3.4), hosted auth/session behavior (W1), Polly permissions path (W1 spike), all cost figures (estimates until measured — `08`). Contest Rules details are confirmed (`00` §1.1).
+> **Unverified assumptions, each with an owned task:** recognition accuracy (holdout evaluation, W2 — `04` §3.4), hosted auth/session behavior (W1), Polly permissions path (W1 spike), all cost figures (estimates until measured — `08`).
 > **Known limitations:** no payments (demo top-up only), one city, bearing-not-navigation, login required for AI features. This block is updated as items move to *verified*; a separate application README (quickstart, live URL, license, demo access) ships with the submission.
 
 ## Reading order
 
 | Doc | What's inside |
 |---|---|
-| [00-hackathon.md](00-hackathon.md) | **Current competition** compliance: rules digest, checklist, judging strategy, sprint plan (swappable per event) |
 | [01-product.md](01-product.md) | Problem, personas, MVP scope (3 pages + admin), credit economy, YAGNI ledger |
 | [02-system-design.md](02-system-design.md) | Amplify **Gen 3** architecture, ADRs (incl. the scoped Pulumi role and deferred Go), request flows, repo layout, 12-factor + Well-Architected mapping, extensibility seams |
 | [03-data-model.md](03-data-model.md) | Postgres schema (PostGIS + pgvector), RLS + RPC placement/grants, the durable-operation money contract (`begin_ai_operation`, replay, refunds), recognition SQL, S3 layout + upload immutability |

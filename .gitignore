@@ -1,0 +1,11 @@
+node_modules/
+artifacts/
+coverage/
+.next/
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+*.tsbuildinfo

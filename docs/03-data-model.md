@@ -53,7 +53,7 @@ create table public.profiles (
   updated_at     timestamptz not null default now()
 );
 ```
-Grants/RLS: owner `select`; owner `update` of `display_name`, `language` only (column grant). `role`/`credit_balance`: no client write path. `demo` role (judge accounts, `00-hackathon.md` §1.2): same reads, but denied account deletion and profile edits; demo data is wiped by a daily reset job. Admin promotion = migration or manual privileged update only.
+Grants/RLS: owner `select`; owner `update` of `display_name`, `language` only (column grant). `role`/`credit_balance`: no client write path. `demo` role (judge accounts, demo-access requirements): same reads, but denied account deletion and profile edits; demo data is wiped by a daily reset job. Admin promotion = migration or manual privileged update only.
 
 ### deleted_subjects (deletion tombstone — survives every cascade)
 ```sql
