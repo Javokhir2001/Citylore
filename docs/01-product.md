@@ -29,7 +29,7 @@ Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, 
 - **Landing page** (root): static/SSR, crawlable, states the product with screenshots + demo video; the judged URL is never a login wall. Fast even when the backend sleeps.
 - **`/demo` guided tour:** the real UI, read-only — seeded map + a scripted golden-path walkthrough with recorded recognition/story examples, labeled as such. Doubles as the marketing page after the competition.
 
-Both serve evaluators and visitors (`00-hackathon.md` §1.2) with **no metered inference per view** — demo media ships as static assets; map tiles on the demo page use a static snapshot image (not live tiles) so even tile usage stays flat.
+Both serve evaluators and visitors (demo-access requirements) with **no metered inference per view** — demo media ships as static assets; map tiles on the demo page use a static snapshot image (not live tiles) so even tile usage stays flat.
 
 ### 4.1 Three pages + one closed panel (login required)
 
@@ -79,7 +79,7 @@ Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
 - Native mobile apps (React Native/Capacitor later; PWA now)
 - Turn-by-turn routing, offline maps, layover itinerary planning (the agentic feature)
 - Real payments (Stripe)
-- **Anonymous (no-login) map browsing** — a real product tradeoff (lower friction, better judge access) vs. deliberate `anon` RLS policies + an anonymous-abuse plan. Deferred; judges get a public landing page + demo credentials instead (`00-hackathon.md` §1.2)
+- **Anonymous (no-login) map browsing** — a real product tradeoff (lower friction, better judge access) vs. deliberate `anon` RLS policies + an anonymous-abuse plan. Deferred; judges get a public landing page + demo credentials instead (demo-access requirements)
 - Social features, reviews, user-generated POIs
 - Multi-city management UI (data model supports `cityId` from day one; UI doesn't)
 - Push notifications / geofenced "you're near a story" alerts (killer feature — but native-adjacent; roadmap)
@@ -98,6 +98,6 @@ Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
 
 ## 6. Success criteria
 
-**Competition (current event, see `00-hackathon.md`):** every §1 checkbox green; golden path survives a cold run on a judge's laptop and a mid-range Android phone; the cost write-up shows a monthly bill a judge would call "impressively small."
+**Demo acceptance:** all documented release checks pass; golden path survives a cold run on a judge's laptop and a mid-range Android phone; the cost write-up shows a monthly bill a judge would call "impressively small."
 
 **Startup (what credits do and don't prove):** the wallet demonstrates *packaging*, not willingness to pay — a demo top-up is not revenue, and 10 credits spent can mean delight or repeated failure. Primary evidence we collect instead: travelers complete the discovery flow unassisted; identifications are *successful* (confirmed, not corrected); facts are rated useful; explicit "would you pay?" feedback. Admin-side: a new POI with photos live in under 5 minutes, repeatedly.

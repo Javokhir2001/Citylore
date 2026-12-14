@@ -2,7 +2,7 @@
 
 Store: **Amplify Gen 3 managed PostgreSQL 17** with **PostGIS** (geo) and **pgvector** (embeddings). Schema lives in `migrations/*.sql`, applied per deployment (expand/contract discipline — §7). Client CRUD goes through the Data API (PostgREST) under **row-level security**; anything involving credits, AI, or S3 goes through route handlers.
 
-> **Status: proposed design, not executed SQL.** Every statement here is a contract to implement and test, not a verified behavior. The negative tests in `05-frontend.md` §8 are part of the definition of done.
+> **Status: proposed design with an implemented catalog baseline.** The migrations implement `cities`, `pois`, and `poi_photos` with the fields and publication semantics below, including the city foreign key, draft/published status, version, content/provenance fields, and private story drafts. Catalog reads require authentication; anonymous browsing remains deferred. Publication is an explicit status change, not timestamp scheduling. Profiles, credits, conversations, admin workflows and hosted integration remain contracts to implement and test; the negative tests in `05-frontend.md` §8 remain part of the definition of done.
 
 ## 0. Identity, privilege, and RPC placement (read first)
 
@@ -24,7 +24,7 @@ Store: **Amplify Gen 3 managed PostgreSQL 17** with **PostGIS** (geo) and **pgve
 
   Admission is deliberately **not** browser-callable: every AI operation already flows through a route handler (the model call is server-side), so there is no legitimate direct-client path — and admission needs the route-computed payload fingerprint (§2.2), which a client could otherwise fabricate. The route validates the session, resolves and authorizes the inputs, computes the fingerprint, then calls `begin_ai_operation` privileged with the session-derived subject.
 
-  Every function: `security definer`, **empty `search_path`** (`set search_path = ''`), **fully schema-qualified names** (`app.ai_operations`, `public.profiles`…), `revoke all from public` then the single grant above. `security definer` is privilege escalation — these four disciplines are each mandatory, per function.
+  Every privileged function listed above: `security definer`, **empty `search_path`** (`set search_path = ''`), **fully schema-qualified names** (`app.ai_operations`, `public.profiles`…), `revoke all from public` then the single grant above. `security definer` is privilege escalation — these four disciplines are each mandatory, per function. The read-only `public.nearby_pois` catalog RPC instead uses `security invoker`, is executable only by `authenticated`, and returns explicitly selected public catalog fields under the caller's grants/RLS; it must not elevate a traveler to the table owner's privileges.
 
 ## 1. Schema
 
@@ -53,7 +53,7 @@ create table public.profiles (
   updated_at     timestamptz not null default now()
 );
 ```
-Grants/RLS: owner `select`; owner `update` of `display_name`, `language` only (column grant). `role`/`credit_balance`: no client write path. `demo` role (judge accounts, `00-hackathon.md` §1.2): same reads, but denied account deletion and profile edits; demo data is wiped by a daily reset job. Admin promotion = migration or manual privileged update only.
+Grants/RLS: owner `select`; owner `update` of `display_name`, `language` only (column grant). `role`/`credit_balance`: no client write path. `demo` role (judge accounts, demo-access requirements): same reads, but denied account deletion and profile edits; demo data is wiped by a daily reset job. Admin promotion = migration or manual privileged update only.
 
 ### deleted_subjects (deletion tombstone — survives every cascade)
 ```sql

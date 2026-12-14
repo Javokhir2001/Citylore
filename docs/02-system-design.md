@@ -143,7 +143,7 @@ Shared between them: DTO/type definitions and genuinely pure utilities only, in 
 | VI Processes | SSR/route compute stateless; state in Postgres/S3/auth sessions |
 | VIII Concurrency | Hosting compute scales; backend BCUs autoscale |
 | IX Disposability | Idempotent handlers; transactions; crash-only |
-| X Parity | `local run` = same Postgres 17 + migrations as prod |
+| X Parity | Verify rather than assume parity: the Amplify local image currently lacks PostGIS. Once canonical migrations require PostGIS, run the complete migration chain against a compatible disposable PostgreSQL 17 + PostGIS + pgvector test environment, and separately verify hosted Amplify auth/Data API behavior. Never silently skip extensions or migrations to obtain a green local run |
 | XI Logs | stdout JSON → CloudWatch |
 | XII Admin | `scripts/` one-offs + SQL migrations |
 
