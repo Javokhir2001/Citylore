@@ -60,7 +60,10 @@ The future calling route must authenticate the session, authorize all referenced
 inputs, and compute the fingerprint from resolved immutable inputs before calling.
 This database helper does not establish caller identity by itself. Provider
 execution, result persistence, refunds, stale-operation recovery, and the public
-operation-status endpoint are not implemented by this slice.
+operation-status endpoint are not implemented by this slice. Provider-budget
+reservation (`app.reserve_provider_units`, [cost controls §3](docs/08-cost-ops.md#3-cost-controls-priority-order))
+is also not implemented: the future route must reserve units before provider calls;
+credit admission alone does not bound provider spend.
 
 ## Design
 

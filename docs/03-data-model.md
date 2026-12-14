@@ -217,6 +217,10 @@ Rows inserted only by the upload route (privileged, subject validated). A files 
 
 Server-only (§0): the route hands in the session-derived subject and the fingerprint it computed from the resolved inputs — the function now actually *receives* what it compares, instead of pretending to derive it. Order of operations: **per-subject lock → tombstone check → price lookup → lock the wallet row → replay lookup under the locks → insert → debit.**
 
+All arguments must be non-null and non-blank under the `btrim` guard below. Idempotency keys and fingerprints are opaque strings of at most **200 characters** each (not bytes); accepted values are preserved without trimming or truncation. Invalid arguments raise `INVALID_ARGUMENTS` with SQLSTATE `P0001`; route error mapping must preserve the documented error names.
+
+**Action-price operating rule:** never delete rows from `app.action_prices`: price lookup precedes even a matching replay, so deleting an action makes its existing operations return `UNKNOWN_ACTION`. Reprice existing rows instead; retiring an action requires a future disabled flag that rejects only fresh admissions while preserving matching replays (not implemented yet).
+
 ```sql
 create function public.begin_ai_operation(
   p_subject text, p_action text, p_idem_key text, p_fingerprint text)
@@ -226,6 +230,9 @@ declare v_price int; v_op app.ai_operations; v_bal int;
 begin
   if p_subject is null or p_action is null
      or p_idem_key is null or p_fingerprint is null
+     or pg_catalog.btrim(p_subject) = '' or pg_catalog.btrim(p_action) = ''
+     or pg_catalog.btrim(p_idem_key) = '' or pg_catalog.btrim(p_fingerprint) = ''
+     or pg_catalog.length(p_idem_key) > 200 or pg_catalog.length(p_fingerprint) > 200
     then raise exception 'INVALID_ARGUMENTS'; end if;
   perform pg_advisory_xact_lock(hashtextextended(p_subject, 42));  -- §2.6
   if exists (select 1 from app.deleted_subjects d where d.subject = p_subject)

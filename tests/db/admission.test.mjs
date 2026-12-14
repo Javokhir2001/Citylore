@@ -13,6 +13,33 @@ async function bootstrap(client, subject = 'owner-a') {
   await client.query('RESET ROLE');
 }
 
+for (const [index,name] of [[2,'key'],[3,'fingerprint']]) {
+  test(`admission rejects ${name} longer than 200 characters without mutation`, async () => {
+    await withDatabase(async client => {
+      await bootstrap(client);
+      const args=['owner-a','chat_message','request-1','resolved-input-1'];
+      args[index]='x'.repeat(201);
+      await rejectsWithoutMutation(client,args,'INVALID_ARGUMENTS');
+    });
+  });
+}
+
+for (const [size,char] of [[64,'a'],[200,'a'],[200,'🧭']]) {
+  test(`admission accepts and replays ${size}-character ${char === 'a' ? 'ASCII' : 'Unicode'} keys/fingerprints unchanged`, async () => {
+    await withDatabase(async client => {
+      await bootstrap(client);
+      const value=char.repeat(size);
+      await client.query('SET LOCAL ROLE service_role');
+      const first=(await call(client,'owner-a','chat_message',value,value)).rows[0];
+      assert.equal(first.replay,false);
+      assert.deepEqual((await call(client,'owner-a','chat_message',value,value)).rows[0],{...first,replay:true});
+      await client.query('RESET ROLE');
+      const stored=(await client.query('SELECT idempotency_key,payload_fingerprint FROM app.ai_operations WHERE id=$1',[first.operation_id])).rows[0];
+      assert.deepEqual(stored,{idempotency_key:value,payload_fingerprint:value});
+    });
+  });
+}
+
 test('admission rejects blank identifiers without creating work', async () => {
   await withDatabase(async client => {
     await bootstrap(client);
@@ -82,6 +109,17 @@ for (const [action,cost] of [['chat_message',1],['photo_id',2],['narration',1]])
     });
   });
 }
+
+test('deleting an action price rejects even a matching replay without another debit', async () => {
+  await withDatabase(async client => {
+    await bootstrap(client);
+    await client.query('SET LOCAL ROLE service_role');
+    await call(client);
+    await client.query('RESET ROLE');
+    await client.query("DELETE FROM app.action_prices WHERE action='chat_message'");
+    await rejectsWithoutMutation(client,['owner-a','chat_message','request-1','resolved-input-1'],'UNKNOWN_ACTION');
+  });
+});
 
 test('admission reads server-configured prices rather than hardcoding action costs', async () => {
   await withDatabase(async client => {
