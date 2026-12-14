@@ -9,3 +9,4 @@ coverage/
 *.pem
 *.key
 *.tsbuildinfo
+next-env.d.ts

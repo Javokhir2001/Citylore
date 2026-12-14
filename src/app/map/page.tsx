@@ -1,0 +1,3 @@
+import { ConnectionState } from '../../components/connection-state';
+export const metadata={title:'Explore'};
+export default function MapPage(){return <><header className="page-heading"><p className="eyebrow">Explore / Map</p><h1>Your next discovery starts here.</h1><p>Nearby places, their stories, and a reason to take the long way home.</p></header><div className="map-stage"><ConnectionState title="Map connection pending">No map tiles, locations or POIs are loaded in this preview. The live map will use authenticated catalog reads; this screen does not request your location.</ConnectionState></div></>;}

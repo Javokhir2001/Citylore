@@ -7,7 +7,10 @@ A personal AI tour guide: discover nearby landmarks and explore their stories.
 The backend foundation includes the published POI catalog, nearby search,
 input validation, transactional profile bootstrap with an idempotent signup grant,
 and server-only credit admission with idempotent operation replay.
-The frontend, hosted authentication integration, AI storytelling, and deployment are in development.
+A runnable Next.js + Tailwind application shell includes landing, Map, Chat, Profile
+and sign-in entry screens. These are explicitly unconnected preview states: no
+sessions, map tiles, user data, balances or provider calls are simulated. Hosted
+authentication/data integration, AI storytelling, and deployment remain in development.
 Catalog reads require authentication; anonymous browsing remains out of scope.
 
 ## Development
@@ -19,8 +22,25 @@ Requirements:
 Install the locked development dependencies:
 
 ```sh
-npm ci --ignore-scripts --omit=optional
+npm ci --ignore-scripts --include=optional
 ```
+
+Run the application locally:
+
+```sh
+npm run dev
+```
+
+Or exercise the production build:
+
+```sh
+npm run build
+npm start
+```
+
+The build uses platform-specific native compiler/CSS dependencies from the lockfile;
+do not omit optional dependencies. No remote fonts or external API configuration
+are required for this shell.
 
 Run validation that does not need a database:
 
@@ -47,6 +67,15 @@ they do not validate hosted JWT/session handling or replace Data API integration
 
 Generated test reports go to `artifacts/test-results/` and are excluded from Git.
 Connection strings and local environment files must not be committed.
+
+With a disposable production preview already running, run HTTP route smoke tests:
+
+```sh
+APP_BASE_URL=http://localhost:3000 npm run test:web
+```
+
+These assert rendered shell routes and honest connection states, not browser
+hydration, managed authentication, real map data or provider integration.
 
 ## Server-only admission
 
