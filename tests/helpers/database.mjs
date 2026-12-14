@@ -33,7 +33,7 @@ export function databaseSuite({ seedCatalog = false } = {}) {
     try {
       await client.connect();
       await client.query('BEGIN');
-      for (const role of ['anon','authenticated']) {
+      for (const role of ['anon','authenticated','service_role']) {
         const existing = await client.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=$1',[role]);
         if (!existing.rowCount) await client.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
         else assert.deepEqual(existing.rows[0],{rolsuper:false,rolbypassrls:false});
