@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 mkdir -p artifacts/test-results
 node node_modules/typescript/bin/tsc --project tsconfig.json
-node --test \
+node --test --test-concurrency=1 \
   --test-reporter=spec --test-reporter-destination=stdout \
   --test-reporter=junit --test-reporter-destination=artifacts/test-results/catalog.xml \
   tests/unit/*.test.mjs tests/db/*.test.mjs
