@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { testDatabase } from './database.mjs';
+import { bootstrapCommitChecks } from '../../tests/helpers/bootstrap-races.mjs';
 
 const roles = ['anon', 'authenticated'];
 const admin = testDatabase();
@@ -14,12 +15,14 @@ try {
   await admin.connect();
   assert.equal((await admin.query("SELECT pg_try_advisory_lock(hashtext('citylore_committed_smoke')) AS locked")).rows[0].locked, true,
     'another committed smoke is running');
-  for (const table of ['cities', 'pois', 'poi_photos']) {
+  for (const table of ['cities', 'pois', 'poi_photos', 'profiles', 'credit_entries']) {
     assert.equal((await admin.query('SELECT to_regclass($1) IS NULL AS pristine', ['public.' + table])).rows[0].pristine,
       true, 'refusing to overwrite an existing application table');
   }
   assert.equal((await admin.query("SELECT to_regnamespace('app') IS NULL AS pristine")).rows[0].pristine, true);
+  assert.equal((await admin.query("SELECT to_regnamespace('auth') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS pristine")).rows[0].pristine, true);
+  assert.equal((await admin.query("SELECT to_regprocedure('public.ensure_profile()') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [roles])).rowCount, 0,
     'this smoke requires its synthetic platform roles to be absent');
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
@@ -28,6 +31,7 @@ try {
     await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
     createdRoles.push(role);
   }
+  await admin.query(await readFile(new URL('../../tests/fixtures/auth.sql', import.meta.url), 'utf8'));
   const directory = new URL('../../migrations/', import.meta.url);
   const names = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort();
   assert.ok(names.length);
@@ -53,20 +57,30 @@ try {
   } finally {
     await reader.end();
   }
+  const bootstrap = await bootstrapCommitChecks(admin);
   evidence = { committedMigrationSmoke: 'passed', appliedInSeparateTransactions: names,
-    freshConnectionRestrictedRoleRead: 'passed' };
+    freshConnectionRestrictedRoleRead: 'passed', bootstrap };
 } finally {
   try {
     if (cleanupAllowed) {
       await admin.query('BEGIN');
       try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
+        await admin.query('DROP FUNCTION IF EXISTS public.ensure_profile()');
         await admin.query('DROP FUNCTION IF EXISTS public.nearby_pois(double precision,double precision,integer,integer)');
+        await admin.query('DROP TABLE IF EXISTS public.credit_entries');
+        await admin.query('DROP TABLE IF EXISTS app.ai_operations');
+        await admin.query('DROP TABLE IF EXISTS public.profiles');
+        await admin.query('DROP TABLE IF EXISTS app.deleted_subjects');
+        await admin.query('DROP TABLE IF EXISTS app.action_prices');
         await admin.query('DROP TABLE IF EXISTS public.poi_photos');
         await admin.query('DROP TABLE IF EXISTS public.pois');
         await admin.query('DROP TABLE IF EXISTS public.cities');
         await admin.query('DROP FUNCTION IF EXISTS app.touch_updated_at()');
         await admin.query('DROP SCHEMA IF EXISTS app');
+        await admin.query('DROP TABLE IF EXISTS auth."user"');
+        await admin.query('DROP FUNCTION IF EXISTS auth.uid()');
+        await admin.query('DROP SCHEMA IF EXISTS auth');
         for (const extension of ['vector', 'postgis']) {
           if (!originalExtensions.has(extension)) await admin.query(`DROP EXTENSION IF EXISTS ${extension}`);
         }
@@ -75,6 +89,17 @@ try {
           await admin.query(`DROP ROLE ${role}`);
         }
         await admin.query('COMMIT');
+        const clean = await admin.query(`SELECT
+          to_regnamespace('app') IS NULL AND to_regnamespace('auth') IS NULL
+          AND to_regclass('public.profiles') IS NULL AND to_regclass('public.credit_entries') IS NULL
+          AND to_regclass('public.cities') IS NULL AND to_regclass('public.pois') IS NULL
+          AND to_regclass('public.poi_photos') IS NULL
+          AND to_regprocedure('public.ensure_profile()') IS NULL
+          AND to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS clean`);
+        assert.equal(clean.rows[0].clean,true,'test fixture cleanup readback failed');
+        assert.equal((await admin.query('SELECT count(*)::integer AS count FROM pg_roles WHERE rolname=ANY($1)',[createdRoles])).rows[0].count,0);
+        const remainingExtensions=(await admin.query('SELECT extname FROM pg_extension')).rows.map((row)=>row.extname).sort();
+        assert.deepEqual(remainingExtensions,[...originalExtensions].sort());
       } catch (error) {
         await admin.query('ROLLBACK');
         throw error;

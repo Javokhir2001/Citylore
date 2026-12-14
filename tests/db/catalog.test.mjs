@@ -1,62 +1,8 @@
-import test, { before, after } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
-import { testDatabase } from '../../scripts/testing/database.mjs';
+import { databaseSuite } from '../helpers/database.mjs';
 
-// Installing thousands of extension objects per rollback case generates large
-// WAL volumes. Share extension fixtures; the separate committed smoke proves
-// that the canonical chain itself creates them from a pristine app state.
-const fixtureExtensions = [];
-before(async () => {
-  const client = testDatabase();
-  try {
-    await client.connect();
-    const existing = new Set((await client.query('SELECT extname FROM pg_extension')).rows.map((row) => row.extname));
-    for (const extension of ['postgis', 'vector']) {
-      if (!existing.has(extension)) {
-        await client.query(`CREATE EXTENSION ${extension} WITH SCHEMA public CASCADE`);
-        fixtureExtensions.push(extension);
-      }
-    }
-  } finally { await client.end(); }
-});
-after(async () => {
-  const client = testDatabase();
-  try {
-    await client.connect();
-    for (const extension of [...fixtureExtensions].reverse()) {
-      await client.query(`DROP EXTENSION ${extension}`);
-    }
-    await client.query('CHECKPOINT');
-  } finally { await client.end(); }
-});
-
-async function withCatalog(run) {
-  const client = testDatabase();
-  try {
-    await client.connect();
-    await client.query('BEGIN');
-    // Synthetic platform roles only. This does not test Amplify auth/JWT mapping.
-    for (const role of ['anon', 'authenticated']) {
-      const existing = await client.query('SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1', [role]);
-      if (!existing.rowCount) await client.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-      else assert.deepEqual(existing.rows[0], { rolsuper: false, rolbypassrls: false });
-    }
-    const directory = new URL('../../migrations/', import.meta.url);
-    let names = [];
-    try { names = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort(); }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
-    assert.ok(names.length, 'canonical catalog migration must exist');
-    for (const name of names) {
-      assert.match(name, /^\d{14}_[a-z0-9_]+\.sql$/);
-      await client.query(await readFile(new URL(name, directory), 'utf8'));
-    }
-    await client.query(await readFile(new URL('../fixtures/catalog.sql', import.meta.url), 'utf8'));
-    await run(client);
-  } finally {
-    try { await client.query('ROLLBACK'); } finally { await client.end(); }
-  }
-}
+const withCatalog = databaseSuite({ seedCatalog: true });
 
 test('catalog schema preserves the approved city, content, status and version model', async () => {
   await withCatalog(async (client) => {

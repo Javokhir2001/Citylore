@@ -4,9 +4,9 @@ A personal AI tour guide: discover nearby landmarks and explore their stories.
 
 ## Status
 
-The initial backend foundation includes a published POI catalog, nearby search,
-input validation, database migrations, and automated tests. The frontend,
-authentication, AI storytelling, and hosted deployment are in development.
+The backend foundation includes the published POI catalog, nearby search,
+input validation, and transactional profile bootstrap with an idempotent signup grant.
+The frontend, hosted authentication integration, AI storytelling, and deployment are in development.
 Catalog reads require authentication; anonymous browsing remains out of scope.
 
 ## Development
@@ -38,8 +38,9 @@ npm test
 ```
 
 The suite covers published-only access, denied catalog writes, geographic filtering,
-query bounds, and committed migration behavior. Synthetic roles do not replace
-integration tests against hosted authentication and the Data API.
+query bounds, profile/ledger isolation, signup idempotency, transaction races, and
+committed migration behavior. Database tests use explicit managed-auth fixtures;
+they do not validate hosted JWT/session handling or replace Data API integration tests.
 
 Generated test reports go to `artifacts/test-results/` and are excluded from Git.
 Connection strings and local environment files must not be committed.
