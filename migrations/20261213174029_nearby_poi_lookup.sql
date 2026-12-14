@@ -6,7 +6,7 @@ CREATE FUNCTION public.nearby_pois(
   _limit integer DEFAULT 20
 )
 RETURNS TABLE (
-  id uuid, slug text, name text, city_slug text, distance_m double precision
+  id uuid, name text, city_id text, category text, hook text, distance_m double precision
 )
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = ''
 AS $$
@@ -21,13 +21,14 @@ BEGIN
   END IF;
   _origin := public.ST_SetSRID(public.ST_MakePoint(_longitude, _latitude), 4326)::public.geography;
   RETURN QUERY
-    SELECT p.id, p.slug, p.name, p.city_slug,
+    SELECT p.id, p.name, p.city_id, p.category, p.hook,
       public.ST_Distance(p.location, _origin)
     FROM public.pois AS p
+    JOIN public.cities AS c ON c.id = p.city_id
     WHERE public.ST_DWithin(p.location, _origin, _radius_m)
     ORDER BY public.ST_Distance(p.location, _origin), p.id
     LIMIT _limit;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.nearby_pois(double precision, double precision, integer, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.nearby_pois(double precision, double precision, integer, integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nearby_pois(double precision, double precision, integer, integer) TO authenticated;

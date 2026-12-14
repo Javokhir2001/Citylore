@@ -14,8 +14,11 @@ try {
   await admin.connect();
   assert.equal((await admin.query("SELECT pg_try_advisory_lock(hashtext('citylore_committed_smoke')) AS locked")).rows[0].locked, true,
     'another committed smoke is running');
-  assert.equal((await admin.query("SELECT to_regclass('public.pois') IS NULL AS pristine")).rows[0].pristine, true,
-    'refusing to overwrite an existing application table');
+  for (const table of ['cities', 'pois', 'poi_photos']) {
+    assert.equal((await admin.query('SELECT to_regclass($1) IS NULL AS pristine', ['public.' + table])).rows[0].pristine,
+      true, 'refusing to overwrite an existing application table');
+  }
+  assert.equal((await admin.query("SELECT to_regnamespace('app') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [roles])).rowCount, 0,
     'this smoke requires its synthetic platform roles to be absent');
@@ -39,15 +42,14 @@ try {
       throw error;
     }
   }
-  await admin.query(`INSERT INTO public.pois (slug,name,city_slug,location,published_at)
-    VALUES ('committed-fixture','Synthetic committed fixture','tashkent',
-      public.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'), '2000-01-01')`);
+  await admin.query(await readFile(new URL('../../tests/fixtures/catalog.sql', import.meta.url), 'utf8'));
   const reader = testDatabase();
   try {
     await reader.connect();
-    await reader.query('SET ROLE anon');
-    const result = await reader.query('SELECT slug FROM public.nearby_pois(41.3,69.24,1000,20)');
-    assert.deepEqual(result.rows, [{ slug: 'committed-fixture' }]);
+    await reader.query('SET ROLE authenticated');
+    const result = await reader.query('SELECT name FROM public.nearby_pois(41.3,69.24,1000,20)');
+    assert.deepEqual(result.rows, [{ name: 'Center' }, { name: 'Nearby' }]);
+    await assert.rejects(reader.query('SELECT story_draft FROM public.pois'), (error) => error.code === '42501');
   } finally {
     await reader.end();
   }
@@ -60,7 +62,11 @@ try {
       try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
         await admin.query('DROP FUNCTION IF EXISTS public.nearby_pois(double precision,double precision,integer,integer)');
+        await admin.query('DROP TABLE IF EXISTS public.poi_photos');
         await admin.query('DROP TABLE IF EXISTS public.pois');
+        await admin.query('DROP TABLE IF EXISTS public.cities');
+        await admin.query('DROP FUNCTION IF EXISTS app.touch_updated_at()');
+        await admin.query('DROP SCHEMA IF EXISTS app');
         for (const extension of ['vector', 'postgis']) {
           if (!originalExtensions.has(extension)) await admin.query(`DROP EXTENSION IF EXISTS ${extension}`);
         }

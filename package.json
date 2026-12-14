@@ -5,7 +5,7 @@
   "type": "module",
   "engines": { "node": ">=22.18.0" },
   "scripts": {
-    "typecheck": "tsc --strict --noEmit --target es2022 --module nodenext --noUncheckedIndexedAccess --exactOptionalPropertyTypes src/server/core/catalog.ts",
+    "typecheck": "tsc --project tsconfig.json",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:db": "node --test tests/db/*.test.mjs",
     "test:migrations": "node scripts/testing/committed-smoke.mjs",

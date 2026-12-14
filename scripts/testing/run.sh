@@ -3,10 +3,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 mkdir -p artifacts/test-results
-node node_modules/typescript/bin/tsc \
-  --strict --noEmit --target es2022 --module nodenext \
-  --noUncheckedIndexedAccess --exactOptionalPropertyTypes \
-  src/server/core/catalog.ts
+node node_modules/typescript/bin/tsc --project tsconfig.json
 node --test \
   --test-reporter=spec --test-reporter-destination=stdout \
   --test-reporter=junit --test-reporter-destination=artifacts/test-results/catalog.xml \

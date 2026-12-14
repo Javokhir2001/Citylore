@@ -7,6 +7,7 @@ A personal AI tour guide: discover nearby landmarks and explore their stories.
 The initial backend foundation includes a published POI catalog, nearby search,
 input validation, database migrations, and automated tests. The frontend,
 authentication, AI storytelling, and hosted deployment are in development.
+Catalog reads require authentication; anonymous browsing remains out of scope.
 
 ## Development
 
@@ -45,7 +46,8 @@ Connection strings and local environment files must not be committed.
 
 ## Design
 
-See [the design documentation](docs/README.md) for product scope and architecture.
+See [the design documentation](docs/README.md) for product scope and architecture,
+and the [architecture diagram](docs/architecture.html) for the system overview.
 
 ## License
 
