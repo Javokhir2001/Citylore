@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Icon } from './icon';
 
 const destinations = [
-  ['/map', 'Map'],
-  ['/chat', 'Chat'],
-  ['/profile', 'Profile'],
+  ['/map', 'Map', 'map'],
+  ['/chat', 'Chat', 'chat'],
+  ['/profile', 'Profile', 'profile'],
 ] as const;
 
 export function Navigation() {
@@ -14,27 +15,24 @@ export function Navigation() {
 
   return (
     <nav
-      className="flex gap-2 border-b border-rule py-4
-        compact:fixed compact:inset-x-0 compact:bottom-0 compact:z-10
-        compact:justify-around compact:border-t compact:border-b-0
-        compact:bg-paper compact:px-4 compact:pt-2
-        compact:pb-[calc(8px+env(safe-area-inset-bottom))]"
+      className="flex gap-2 compact:fixed compact:inset-x-0 compact:bottom-0
+        compact:z-10 compact:justify-around compact:border-t compact:border-rule
+        compact:bg-paper compact:px-4 compact:pt-3
+        compact:pb-[calc(12px+env(safe-area-inset-bottom))]"
       aria-label="Main navigation"
     >
-      {destinations.map(([href, label]) => (
+      {destinations.map(([href, label, icon]) => (
         <Link
           key={href}
           href={href}
           aria-current={path === href ? 'page' : undefined}
-          className="flex min-h-11 min-w-[100px] items-center justify-center
-            gap-[9px] rounded-sm text-[0.9rem]
-            hover:shadow-[inset_0_0_0_1px_var(--line)]
-            aria-[current=page]:bg-ink aria-[current=page]:text-paper
-            compact:min-w-0 compact:flex-1"
+          className="flex min-h-12 min-w-[84px] items-center justify-center gap-2
+            rounded-sm text-xs hover:bg-surface aria-[current=page]:font-bold
+            aria-[current=page]:[--cl-icon-stroke:2.5]
+            compact:min-w-0 compact:flex-1 compact:flex-col compact:gap-1
+            compact:text-[0.6875rem]"
         >
-          <span className="text-[1.3rem]" aria-hidden="true">
-            {label === 'Map' ? '↗' : label === 'Chat' ? '≋' : '○'}
-          </span>
+          <Icon name={icon} />
           {label}
         </Link>
       ))}

@@ -7,16 +7,61 @@ A personal AI tour guide: discover nearby landmarks and explore their stories.
 The backend foundation includes the published POI catalog, nearby search,
 input validation, transactional profile bootstrap with an idempotent signup grant,
 and server-only credit admission with idempotent operation replay.
-A runnable Next.js + Tailwind application shell includes landing, Map, Chat, Profile
-and sign-in entry screens. These are explicitly unconnected preview states: no
-sessions, map tiles, user data, balances or provider calls are simulated. Hosted
-authentication/data integration, AI storytelling, and deployment remain in development.
+A runnable Next.js + Tailwind application includes landing, Map, Chat, Profile
+and email-OTP sign-in screens. When a backend is configured, same-origin server
+routes validate managed sessions, bootstrap the signed-in user's profile and read
+their ledger and the published catalog through a user JWT. Without configuration,
+the application stays an explicitly disconnected preview; it never substitutes
+fake users, balances or places. Live map tiles, AI storytelling, deployment and
+verification against a hosted Amplify backend remain in development.
 Catalog reads require authentication; anonymous browsing remains out of scope.
 
 The shell uses Tailwind utilities for layout, typography, responsive behavior and
 interaction states. `globals.css` contains theme tokens, the shared `compact`
 variant (up to and including 700px), and small base/accessibility rules—not a
-second component stylesheet.
+second component stylesheet. The selected Quiet style uses original SVG branding,
+system sans fonts and softly colored house illustrations.
+
+## Authentication and backend configuration
+
+Configure these server-side environment variables outside Git:
+
+- `AMPLIFY_BACKEND_URL`: the actual backend endpoint.
+- `AMPLIFY_BACKEND_PUBLISHABLE_KEY`: its publishable key, never AWS credentials.
+- `CITYLORE_APP_ORIGIN`: the exact application origin, including a development port
+  where applicable. This is the allowlisted Origin for mutation requests.
+
+The managed backend must enable its `emailOtp` plugin and have the committed SQL
+migrations applied. Backend setup and deployment are separate operations; this
+application does not create resources or enable plugins automatically. HTTPS is
+required except for an explicitly configured loopback backend used in local tests.
+The local backend's publishable key is `hpk_v1.local`.
+
+The browser talks only to same-origin `/api/*` routes. It does not receive JWTs or
+session tokens in JSON, and stores no authentication state in localStorage or
+sessionStorage. On successful OTP verification the server copies the managed
+backend's native session cookie, with `HttpOnly`, `Path=/`, `SameSite=Lax` and
+`Secure` on HTTPS. Stale clearing variants are ignored and old native names are
+expired before the new cookie is written. The configured backend's own origin is
+sent upstream only after our application has checked the incoming Origin.
+
+For each authenticated read, `createServerAuth` checks managed auth, the returned
+user and backend-issued JWT subject must agree, and the backend SDK sends that
+user JWT to the Data API. No service-role client is used. Profile/ledger ownership
+and published catalog status are checked again before serialization.
+
+Background GETs never set or clear session cookies: a delayed read must not erase
+a newer sign-in or restore a previous account. The JWT is obtained from managed
+auth on each request, while the browser cookie keeps the bounded lifetime issued
+at sign-in rather than a sliding client expiry. Logout clears native cookie names
+even when upstream revocation cannot be confirmed, and the UI reports that case.
+Private React state is cleared on logout, 401 and account refresh; request epochs
+discard obsolete responses. All private responses use `private, no-store`.
+
+Production HTML has a fresh nonce-based CSP; pages therefore render dynamically
+rather than using static/ISR HTML. The public landing remains server-rendered and
+does not request account/backend data. Security headers also cover JSON/assets;
+backend access, CSP and cookie behavior still need verification on the hosted URL.
 
 ## Development
 
@@ -79,8 +124,22 @@ With a disposable production preview already running, run HTTP route smoke tests
 APP_BASE_URL=http://localhost:3000 npm run test:web
 ```
 
-These assert rendered shell routes and honest connection states, not browser
-hydration, managed authentication, real map data or provider integration.
+These target an unconfigured preview and assert rendered routes and honest
+connection states. They do not establish hosted authentication or real map/provider
+integration.
+
+After a production build, exercise the complete HTTP authentication lifecycle:
+
+```sh
+AUTH_TEST_APP_PORT=3010 npm run test:auth
+```
+
+This starts a temporary production Next.js process on the explicitly selected
+loopback port and uses a controlled local auth/Data API fixture. It exercises OTP
+delivery/verification, cookie security, user-scoped reads, Origin rejection,
+nonce propagation and logout. The fixture is not a managed backend: it does not
+prove hosted OTP delivery, JWT verification or deployed RLS. Real PostgreSQL
+authorization/transaction tests and this HTTP suite cover different boundaries.
 
 ## Server-only admission
 
