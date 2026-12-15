@@ -1,35 +1,29 @@
 @import "tailwindcss";
 
-/* Shared design tokens consumed by the shell's Tailwind utilities. */
+/* Quiet: monochrome controls; soft color belongs to the house illustration. */
 :root {
-  --paper: #f5f2e9;
-  --ink: #263b34;
-  --muted: #626d65;
-  --accent: #a94425;
-  --line: #d3d4c7;
-  --surface: #fffdf6;
-  --display: Georgia, 'Times New Roman', serif;
-  --body: 'Trebuchet MS', Arial, sans-serif;
+  --paper: #FCFCFA;
+  --ink: #181B19;
+  --muted: #5D635E;
+  --line: #D9DCD6;
+  --surface: #F0F1ED;
+  --body: Arial, Helvetica, system-ui, sans-serif;
 }
 
 @theme inline {
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-accent: var(--accent);
   --color-rule: var(--line);
   --color-surface: var(--surface);
-  --color-note: #e7e7d9;
-  --color-note-border: #c3c8b6;
-  --color-map-preview: #e7e7dc;
-  --color-button-hover: #385348;
-  --color-disabled: #d8dace;
-  --color-disabled-text: #596259;
-  --font-display: var(--display);
+  --color-button-hover: #303632;
+  --color-disabled: var(--line);
+  --color-disabled-text: var(--muted);
   --font-body: var(--body);
+  --radius-sm: 5px;
 }
 
-/* Keep the existing inclusive 700px breakpoint rather than changing its boundary. */
+/* The compact layout includes the 700px boundary. */
 @custom-variant compact {
   @media (max-width: 700px) {
     @slot;
@@ -41,8 +35,8 @@
     max-width: 65ch;
   }
 
-  :where(a, button, textarea):focus-visible {
-    outline: 3px solid var(--accent);
+  :where(a, button, input, textarea):focus-visible {
+    outline: 3px solid var(--ink);
     outline-offset: 5px;
   }
 }

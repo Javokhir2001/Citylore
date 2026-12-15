@@ -1,23 +1,18 @@
 import Link from 'next/link';
+import { Icon } from '../components/icon';
+import { PageHeading } from '../components/page-heading';
 
 export default function NotFound() {
   return (
-    <section className="mb-10 max-w-[800px] compact:mb-7">
-      <p className="mb-[22px] text-[0.7rem] leading-[1.5] font-bold tracking-[0.18em]
-        text-accent uppercase">
-        Off the beaten path
-      </p>
-      <h1 className="font-display text-[clamp(2.4rem,4.6vw,4.5rem)] leading-[1.08]
-        font-normal tracking-[-0.045em] text-balance">
-        This place isn’t on our map.
-      </h1>
+    <section className="max-w-[680px]">
+      <PageHeading eyebrow="Off the beaten path" title="This place isn’t on our map." />
       <Link
-        className="inline-flex min-h-[52px] items-center justify-between gap-9
-          rounded-sm bg-ink px-[22px] py-3 text-[0.9rem] text-paper
+        className="inline-flex min-h-[54px] max-w-full items-center justify-between
+          gap-6 rounded-sm bg-ink px-4 py-3 text-sm font-medium text-paper
           hover:bg-button-hover"
         href="/map"
       >
-        Back to exploring ↗
+        Back to exploring <Icon name="arrow-right" />
       </Link>
     </section>
   );

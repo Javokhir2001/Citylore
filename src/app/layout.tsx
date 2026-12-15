@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Brand } from '../components/brand';
 import { Navigation } from '../components/navigation';
 import './globals.css';
 
@@ -10,57 +11,41 @@ export const metadata: Metadata = {
     template: '%s · CityLore',
   },
   description: 'A personal city guide. Discover nearby places and the stories behind them.',
+  icons: { icon: '/brand/app-icon.svg' },
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="bg-paper text-ink">
-      <body className="m-0 font-body leading-[1.6]">
+      <body className="m-0 font-body text-[0.9375rem] leading-[1.65]">
         <a
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3
-            focus:z-100 focus:bg-ink focus:p-3 focus:text-white"
+            focus:z-100 focus:bg-ink focus:p-3 focus:text-paper"
           href="#main"
         >
           Skip to content
         </a>
-        <div className="mx-auto max-w-[1360px] px-[6vw] compact:px-6">
-          <header
-            className="flex min-h-[104px] items-center justify-between gap-6
-              border-b border-rule compact:min-h-[84px]"
-          >
+        <div className="mx-auto flex min-h-svh max-w-[1120px] flex-col px-12 compact:px-7">
+          <header className="flex min-h-[90px] items-center justify-between gap-4">
+            <Brand />
+            <Navigation />
             <Link
-              className="font-display text-[2.2rem] font-bold tracking-[-0.07em]"
-              href="/"
-              aria-label="CityLore home"
-            >
-              citylore<span className="text-accent" aria-hidden="true">.</span>
-            </Link>
-            <span className="text-[0.85rem] text-muted compact:hidden">
-              A city, seen differently.
-            </span>
-            <Link
-              className="flex min-h-11 items-center gap-3 text-[0.85rem]"
+              className="inline-flex min-h-11 min-w-16 items-center justify-center
+                rounded-full px-2.5 text-xs hover:underline hover:underline-offset-4
+                focus-visible:outline-2 focus-visible:outline-offset-2"
               href="/login"
             >
-              Sign in <span aria-hidden="true">↗</span>
+              Sign in
             </Link>
           </header>
-          <Navigation />
-          <main
-            id="main"
-            className="min-h-[calc(100svh-270px)] pt-14 pb-16
-              compact:min-h-[calc(100svh-250px)] compact:pt-9 compact:pb-10"
-          >
+          <main id="main" className="flex flex-1 flex-col pt-9 pb-8">
             {children}
           </main>
           <footer
-            className="flex min-h-[90px] items-center justify-between gap-5
-              border-t border-rule text-[0.72rem] text-muted
-              compact:flex-col compact:items-start compact:gap-2
-              compact:pt-5 compact:pb-[100px]"
+            className="pt-4 pb-6 text-[0.6875rem] text-muted
+              compact:pb-[calc(96px+env(safe-area-inset-bottom))]"
           >
-            <span>Made for the curious.</span>
-            <span>Application preview · services not connected</span>
+            Application preview · services not connected
           </footer>
         </div>
       </body>

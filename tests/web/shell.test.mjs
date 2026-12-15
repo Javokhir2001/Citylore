@@ -11,7 +11,7 @@ test('shell consumes Tailwind layout utilities from its generated stylesheet', a
   const navigation = html.match(/<nav\b([^>]*)aria-label="Main navigation"[^>]*>/)?.[0];
 
   assert.ok(navigation?.match(/class="[^"]*\bflex\b/), 'navigation must consume Tailwind flex');
-  assert.match(html, /<section\b[^>]*class="[^"]*\bgrid\b/);
+  assert.match(html, /<section\b[^>]*class="[^"]*\bflex\b/);
 
   const cssPaths = [
     ...html.matchAll(/<link\b(?=[^>]*rel="stylesheet")(?=[^>]*href="([^"]+)")[^>]*>/g),
@@ -25,11 +25,24 @@ test('shell consumes Tailwind layout utilities from its generated stylesheet', a
   }));
   const css = stylesheets.join('\n');
   assert.match(css, /\.flex\s*\{[^}]*display:\s*flex/);
-  assert.match(css, /\.grid\s*\{[^}]*display:\s*grid/);
+});
+
+test('landing matches the selected Quiet design', async () => {
+  const response = await fetch(new URL('/', base));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+
+  assert.match(html, /<h1[^>]*>\s*Look\s*<br\s*\/?>(?:\s*)closer\.\s*<\/h1>/s);
+  assert.match(html, /<img\b[^>]*src="\/illustrations\/houses\.svg"/);
+  assert.match(html, /<img\b[^>]*src="\/brand\/mark\.svg"/);
+  assert.match(html, /href="\/map"[^>]*>\s*Explore\s*</);
+  for (const icon of ['map', 'chat', 'profile']) {
+    assert.ok(html.includes(`/icons.svg#${icon}`), `${icon} uses the approved SVG`);
+  }
 });
 
 const routes = [
-  ['/', 'A different way to meet a city.', 'Application preview'],
+  ['/', 'Look closer.', 'Application preview'],
   ['/map', 'Your next discovery starts here.', 'Map connection pending'],
   ['/chat', 'Every place has a story.', 'Storytelling is not connected'],
   ['/profile', 'Your CityLore.', 'No account connected'],
@@ -42,7 +55,9 @@ for (const [path, title, state] of routes) {
     assert.equal(response.status, 200);
     const html = await response.text();
 
-    assert.equal(html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1], title);
+    const heading = html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1]
+      .replace(/<br\s*\/?>/g, ' ').replace(/\s+/g, ' ').trim();
+    assert.equal(heading, title);
     if (path === '/') assert.ok(html.includes(state));
     else assert.equal(html.match(/<h2[^>]*>(.*?)<\/h2>/s)?.[1], state);
     assert.match(html, /<main[\s>]/);
