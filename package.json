@@ -3,16 +3,32 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18.0" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
-    "typecheck": "tsc --project tsconfig.json",
+    "typecheck": "next typegen && tsc --project tsconfig.json",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:db": "node --test --test-concurrency=1 tests/db/*.test.mjs",
     "test:migrations": "node scripts/testing/committed-smoke.mjs",
-    "test": "sh scripts/testing/run.sh"
+    "test": "sh scripts/testing/run.sh",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test:web": "node --test tests/web/*.test.mjs"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "pg": "8.23.1",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

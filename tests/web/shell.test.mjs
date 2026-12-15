@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const base = process.env.APP_BASE_URL;
+assert.ok(base, 'APP_BASE_URL must explicitly identify a disposable preview');
+
+test('shell consumes Tailwind layout utilities from its generated stylesheet', async () => {
+  const response = await fetch(new URL('/', base));
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const navigation = html.match(/<nav\b([^>]*)aria-label="Main navigation"[^>]*>/)?.[0];
+
+  assert.ok(navigation?.match(/class="[^"]*\bflex\b/), 'navigation must consume Tailwind flex');
+  assert.match(html, /<section\b[^>]*class="[^"]*\bgrid\b/);
+
+  const cssPaths = [
+    ...html.matchAll(/<link\b(?=[^>]*rel="stylesheet")(?=[^>]*href="([^"]+)")[^>]*>/g),
+  ].map(match => match[1]);
+  assert.ok(cssPaths.length, 'production stylesheet must be linked');
+
+  const stylesheets = await Promise.all(cssPaths.map(async path => {
+    const css = await fetch(new URL(path, base));
+    assert.equal(css.status, 200);
+    return css.text();
+  }));
+  const css = stylesheets.join('\n');
+  assert.match(css, /\.flex\s*\{[^}]*display:\s*flex/);
+  assert.match(css, /\.grid\s*\{[^}]*display:\s*grid/);
+});
+
+const routes = [
+  ['/', 'A different way to meet a city.', 'Application preview'],
+  ['/map', 'Your next discovery starts here.', 'Map connection pending'],
+  ['/chat', 'Every place has a story.', 'Storytelling is not connected'],
+  ['/profile', 'Your CityLore.', 'No account connected'],
+  ['/login', 'Let the city in.', 'Sign-in is not connected'],
+];
+
+for (const [path, title, state] of routes) {
+  test(`preview ${path} renders its heading and honest connection state`, async () => {
+    const response = await fetch(new URL(path, base));
+    assert.equal(response.status, 200);
+    const html = await response.text();
+
+    assert.equal(html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1], title);
+    if (path === '/') assert.ok(html.includes(state));
+    else assert.equal(html.match(/<h2[^>]*>(.*?)<\/h2>/s)?.[1], state);
+    assert.match(html, /<main[\s>]/);
+
+    const navigation = html.match(/<nav\b[^>]*aria-label="Main navigation"[^>]*>(.*?)<\/nav>/s)?.[1];
+    assert.ok(navigation, 'Main navigation must be rendered semantically');
+    for (const route of ['/map', '/chat', '/profile']) {
+      assert.ok(navigation.includes(`href="${route}"`));
+    }
+    if (path === '/chat') assert.match(html, /<fieldset\b[^>]*\bdisabled(?:[\s=>])/);
+  });
+}
