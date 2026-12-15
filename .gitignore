@@ -10,3 +10,5 @@ coverage/
 *.key
 *.tsbuildinfo
 next-env.d.ts
+.amplify/
+amplify.local.json

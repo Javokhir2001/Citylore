@@ -1,0 +1,32 @@
+{
+  "name": "citylore-ai",
+  "deploy": {
+    "install": "npm ci --ignore-scripts --include=optional",
+    "build": "npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "database": {
+      "maxBackendCapacityUnits": 1,
+      "backupRetentionDays": 1
+    },
+    "auth": {
+      "appName": "CityLore",
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true,
+        "minPasswordLength": 12
+      },
+      "plugins": {
+        "emailOtp": {
+          "enabled": true
+        }
+      },
+      "trustedOrigins": []
+    }
+  },
+  "env": {
+    "preview": {},
+    "production": {}
+  }
+}
