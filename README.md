@@ -13,6 +13,11 @@ sessions, map tiles, user data, balances or provider calls are simulated. Hosted
 authentication/data integration, AI storytelling, and deployment remain in development.
 Catalog reads require authentication; anonymous browsing remains out of scope.
 
+The shell uses Tailwind utilities for layout, typography, responsive behavior and
+interaction states. `globals.css` contains theme tokens, the shared `compact`
+variant (up to and including 700px), and small base/accessibility rules—not a
+second component stylesheet.
+
 ## Development
 
 Requirements:
