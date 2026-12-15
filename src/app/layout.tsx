@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AccountProvider } from '../lib/hooks/use-account';
+import { backendConfig } from '../server/backend/config';
+import { AccountControl } from '../components/account-control';
 import { Brand } from '../components/brand';
 import { Navigation } from '../components/navigation';
 import './globals.css';
+
+// A fresh CSP nonce is applied during request-time rendering, never static HTML.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
@@ -15,6 +20,8 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
+  const configured = Boolean(backendConfig());
+
   return (
     <html lang="en" className="bg-paper text-ink">
       <body className="m-0 font-body text-[0.9375rem] leading-[1.65]">
@@ -25,29 +32,26 @@ export default function Layout({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <div className="mx-auto flex min-h-svh max-w-[1120px] flex-col px-12 compact:px-7">
-          <header className="flex min-h-[90px] items-center justify-between gap-4">
-            <Brand />
-            <Navigation />
-            <Link
-              className="inline-flex min-h-11 min-w-16 items-center justify-center
-                rounded-full px-2.5 text-xs hover:underline hover:underline-offset-4
-                focus-visible:outline-2 focus-visible:outline-offset-2"
-              href="/login"
+        <AccountProvider configured={configured}>
+          <div className="mx-auto flex min-h-svh max-w-[1120px] flex-col px-12 compact:px-7">
+            <header className="flex min-h-[90px] items-center justify-between gap-4">
+              <Brand />
+              <Navigation />
+              <AccountControl />
+            </header>
+            <main id="main" className="flex flex-1 flex-col pt-9 pb-8">
+              {children}
+            </main>
+            <footer
+              className="pt-4 pb-6 text-[0.6875rem] text-muted
+                compact:pb-[calc(96px+env(safe-area-inset-bottom))]"
             >
-              Sign in
-            </Link>
-          </header>
-          <main id="main" className="flex flex-1 flex-col pt-9 pb-8">
-            {children}
-          </main>
-          <footer
-            className="pt-4 pb-6 text-[0.6875rem] text-muted
-              compact:pb-[calc(96px+env(safe-area-inset-bottom))]"
-          >
-            Application preview · services not connected
-          </footer>
-        </div>
+              {configured
+                ? 'Application preview · AI/map services not connected'
+                : 'Application preview · services not connected'}
+            </footer>
+          </div>
+        </AccountProvider>
       </body>
     </html>
   );

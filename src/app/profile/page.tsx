@@ -1,3 +1,5 @@
+import { AccountPanel } from '../../components/account-panel';
+import { backendConfig } from '../../server/backend/config';
 import { ConnectionState } from '../../components/connection-state';
 import { PageHeading } from '../../components/page-heading';
 
@@ -11,10 +13,14 @@ export default function ProfilePage() {
         title="Your CityLore."
         description="Your stories, your preferences, your next discovery."
       />
-      <ConnectionState title="No account connected">
-        Balance and ledger are unavailable until real sign-in and backend integration
-        are connected. This preview does not display a simulated wallet or user profile.
-      </ConnectionState>
+      {backendConfig() ? (
+        <AccountPanel />
+      ) : (
+        <ConnectionState title="No account connected">
+          Balance and ledger are unavailable until real sign-in and backend integration
+          are connected. This preview does not display a simulated wallet or user profile.
+        </ConnectionState>
+      )}
     </>
   );
 }
