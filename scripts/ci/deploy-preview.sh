@@ -9,7 +9,7 @@ if [[ ${GITHUB_ACTIONS:-} != true ||
       ${GITHUB_REPOSITORY_OWNER_ID:-} != 112633116 ||
       ${GITHUB_REF:-} != refs/heads/main ||
       ${AMPLIFY_PREVIEW_ENABLED:-} != true ||
-      ! ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ ||
+      ! ${GITHUB_SHA:-} =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ||
       ( ${GITHUB_EVENT_NAME:-} != push && ${GITHUB_EVENT_NAME:-} != workflow_dispatch ) ]]; then
   printf '%s\n' 'Refusing deployment context.' >&2
   exit 1

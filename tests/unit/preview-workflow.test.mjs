@@ -74,6 +74,8 @@ test('deployment refuses PRs, forks, non-main refs and disabled setup before AWS
     { GITHUB_REPOSITORY: 'attacker/Citylore' }, { GITHUB_REPOSITORY_ID: '1' },
     { GITHUB_REPOSITORY_OWNER_ID: '1' }, { GITHUB_REF: 'refs/heads/topic' },
     { AMPLIFY_PREVIEW_ENABLED: 'false' }, { GITHUB_ACTIONS: 'false' },
+    { GITHUB_SHA: 'b'.repeat(41) }, { GITHUB_SHA: 'b'.repeat(63) },
+    { GITHUB_SHA: 'b'.repeat(65) }, { GITHUB_SHA: 'z'.repeat(64) },
   ]) {
     const { result } = invocation({ ...change, PATH: '/nonexistent' });
     assert.equal(result.status, 1);
@@ -113,6 +115,13 @@ test('preview deploy reads back the exact newly created deployment without publi
   assert.doesNotMatch(calls, /production|--logs|var list/);
   assert.doesNotMatch(result.stdout + result.stderr, /PRIVATE_DETAIL_SENTINEL/);
   assert.match(readFileSync(summary, 'utf8'), /Preview deployment succeeded/);
+});
+
+test('preview deployment accepts a SHA-256 Git revision without rewriting it', () => {
+  const sha = 'b'.repeat(64);
+  const { result, summary } = simulatedAws({ GITHUB_SHA: sha });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(summary, 'utf8'), new RegExp(sha));
 });
 
 test('deployment fails closed on missing identity, failed watch or failed exact readback', () => {
