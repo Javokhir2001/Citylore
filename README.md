@@ -143,6 +143,13 @@ authorization/transaction tests and this HTTP suite cover different boundaries.
 
 ## Deployment
 
+Install the committed lockfile with `npm ci --ignore-scripts --include=optional`
+and run `npm run build:amplify`. The build uses the locally installed
+`@aws-amplifygen3/adapter-nextjs` binary, with its dependency tree pinned by
+`package-lock.json`; it does not resolve an adapter through `npx`. The adapter
+runs the normal `next build` and writes `.amplify/deployment-manifest.json` plus
+the static, application-compute and middleware-compute artifacts.
+
 `amplify.jsonc` configures Amplify Gen 3 with email OTP as the only enabled
 sign-in method; password sign-up/sign-in is explicitly disabled. The auth schema
 supports the email-OTP plugin independently of password authentication. Hosted

@@ -2,7 +2,7 @@
   "name": "citylore-ai",
   "deploy": {
     "install": "npm ci --ignore-scripts --include=optional",
-    "build": "npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0",
+    "build": "npm run build:amplify",
     "output_directory": ".amplify"
   },
   "backend": {

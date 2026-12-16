@@ -7,9 +7,15 @@ const root = new URL('../..', import.meta.url);
 test('cloud config provisions the named backend with email OTP and a pinned build adapter', () => {
   const config = JSON.parse(readFileSync(new URL('amplify.jsonc', root), 'utf8'));
   assert.equal(config.name, 'citylore-ai');
+  const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const lock = JSON.parse(readFileSync(new URL('package-lock.json', root), 'utf8'));
+  assert.equal(pkg.devDependencies['@aws-amplifygen3/adapter-nextjs'], '1.1.0');
+  assert.equal(pkg.scripts['build:amplify'], 'adapter-nextjs');
+  assert.deepEqual(lock.packages[''].devDependencies, pkg.devDependencies);
+  assert.equal(lock.packages['node_modules/@aws-amplifygen3/adapter-nextjs'].version, '1.1.0');
   assert.deepEqual(config.deploy, {
     install: 'npm ci --ignore-scripts --include=optional',
-    build: 'npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0',
+    build: 'npm run build:amplify',
     output_directory: '.amplify',
   });
   assert.equal(config.backend.auth.appName, 'CityLore');

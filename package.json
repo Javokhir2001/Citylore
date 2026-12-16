@@ -14,11 +14,13 @@
     "test": "sh scripts/testing/run.sh",
     "dev": "next dev",
     "build": "next build",
+    "build:amplify": "adapter-nextjs",
     "start": "next start",
     "test:web": "node --test tests/web/*.test.mjs",
     "test:auth": "node --test --test-concurrency=1 tests/integration/auth-flow.test.mjs"
   },
   "devDependencies": {
+    "@aws-amplifygen3/adapter-nextjs": "1.1.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",
     "@types/react": "19.3.3",
