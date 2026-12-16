@@ -1,0 +1,125 @@
+# Preview deployment without a GitHub App connection
+
+The workflow in `.github/workflows/preview.yml` uses GitHub Actions and AWS OIDC.
+Amplify receives a source upload, not access to the GitHub account. Do not install
+an Amplify GitHub App, configure native Git deploys, or store AWS access keys for
+this workflow.
+
+## Trust boundaries
+
+- Standard GitHub-hosted ARM Linux runners run validation without an AWS role.
+  Dependency installation uses the committed lockfile and disables lifecycle
+  scripts. Unit/component, typecheck, actual Amplify packaging and synthetic-peer
+  HTTP authentication checks run. This is not a real-database CI lane or hosted
+  authentication/RLS verification; those are separate gates.
+- Fork pull requests and pull requests not opened by the repository owner are
+  skipped rather than executing unsolicited code. Do not use
+  `pull_request_target` to run their source. A maintainer can review and test an
+  external contribution through a separately authorized process.
+- A separate clean job deploys only from `main`, after validation succeeds, and
+  only when `AMPLIFY_PREVIEW_ENABLED` is exactly `true`. It installs no application
+  dependencies and runs no application build locally. Amplify builds the uploaded
+  source under its **environment role**, a separate IAM boundary to inspect.
+- OIDC permission exists only on that deployment job, which references the
+  protected GitHub `preview` environment. The IAM subject includes this
+  repository's immutable owner/repository IDs and `environment:preview`, without
+  a wildcard. GitHub's selected-branch rule restricts that environment to `main`;
+  required reviewers gate the job before its steps, secrets or OIDC request.
+  Do not retain the old branch-only trust as an alternative subject, since that
+  would allow a job without the protected-environment approval boundary.
+- Checkout does not retain Git credentials. Third-party actions and the AWS CLI
+  archive are pinned. No shared dependency cache or uploaded deployment artifact
+  crosses jobs. Checksums/pins establish identity, not a security audit.
+- The dedicated deployment role can upload source and deploy `citylore-ai`'s
+  `preview` environment in Ohio. It has no direct permission to create apps/IAM
+  roles, call app/auth management APIs, read secrets, invoke Bedrock, connect to
+  the database or deploy production. **A deployment is still privileged:** it can
+  replace preview code and apply migrations/backend settings, changing preview
+  data and authorization behavior indirectly. Its effective reach also depends
+  on the Amplify environment role. Do not attach policies that broaden either
+  role unnecessarily.
+- `CreateSourceUpload` is the one resource-wildcard permission: AWS does not
+  support resource-level scoping for it. Its permission is region-restricted;
+  deployment itself is restricted to the preview environment ARN.
+- Deployments serialize without cancellation, since cancelling a job does not
+  roll back committed migrations. The wrapper waits for and reads back the exact
+  deployment ID; it does not infer success from another active deployment.
+
+## Public log policy
+
+Workflow code and validation logs are public. Validation uses synthetic accounts,
+not live sessions or user data. The deployment wrapper keeps raw CLI output in
+private-mode files on the ephemeral runner and never uploads those files. Failure
+messages point the owner to the authenticated Amplify console; do not add
+`--debug`, `--logs`, `env`, shell tracing, variable dumps or log artifacts.
+The credentials action masks the AWS account ID, but masking is not a complete
+security boundary. The workflow prints only the public source revision on
+successful deployment. No permanent AWS keys are needed.
+
+## Bootstrap from an authorized AWS administrator session
+
+Bootstrap is deliberately not part of CI. Create the app/backend from the
+reviewed `main` configuration if it does not exist yet, without a Git connection.
+Confirm the AWS account and Ohio region before creating anything. Inspect the
+Amplify preview environment's build/runtime role; a CLI-created role can have
+`PowerUserAccess`, and runtime `scoped` mode does not narrow the **build** role.
+Replace unnecessary privileges before enabling CI. Also inspect backend auth,
+origin configuration and access controls before public exposure.
+
+The policy files below are reviewable templates, not applied IAM resources:
+
+- `infra/ci/preview-trust.json`: federated trust, exact immutable `preview` environment subject.
+- `infra/ci/preview-permissions.json`: source upload and preview-only deployment.
+
+Replace `${AWS_ACCOUNT_ID}` with the intended account's 12-digit ID in a private
+copy of each template. Do not commit the rendered copies. In IAM:
+
+1. Reuse an existing GitHub OIDC provider if present. Otherwise create one for
+   `https://token.actions.githubusercontent.com`, audience `sts.amazonaws.com`.
+2. Create a dedicated role, for example `citylore-preview-deploy`, with the trust
+   template and a maximum session duration of 3600 seconds.
+3. Apply the permissions template as its only permissions policy. Do not attach
+   `AdministratorAccess`, `PowerUserAccess` or IAM self-management permissions.
+4. Read back the trust, inline and attached policies. Verify the exact subject,
+   account, region, preview-only resource ARNs and absence of extra grants. Use
+   IAM Access Analyzer policy validation where available. The template is based
+   on the AWS service authorization reference; live deployment permissions still
+   require a real smoke test. Do not fix a denial by adding broad wildcards.
+
+No CI permissions for app/auth updates are intentional. If backend configuration
+changes require an app update, apply that reviewed change using the separately
+authorized administrator identity rather than enlarging the CI role.
+
+## Enable only after review and bootstrap
+
+In repository **Settings → Environments → preview → Environment secrets**, set:
+
+- `AWS_ACCOUNT_ID`: intended 12-digit account ID.
+- `AMPLIFY_PREVIEW_ROLE_ARN`: the dedicated role ARN.
+
+These are identifiers, not access keys. Store them as environment secrets so the
+runner masks them from the start, including step environment headers before the
+credentials action runs. Do not rely on `mask-aws-account-id` to redact earlier
+steps retroactively. Never add permanent AWS access-key secrets.
+
+Under repository **Actions → Variables**, set `AMPLIFY_PREVIEW_ENABLED`: leave absent or `false` until
+bootstrap and review are complete; set `true` only when ready for real preview
+deployment.
+
+Restrict workflow
+editing and merges to reviewed code; OIDC limits which identity can obtain a
+role, not what malicious code already merged to `main` can ask that role to do.
+Retain the owner's required personal and Claude review gates.
+
+After enabling, dispatch the workflow from `main`, or merge an approved change.
+Inspect the exact workflow run and its Amplify deployment in the authenticated
+console. A skipped deploy job is not a successful deployment. An application URL
+must come from AWS output, never be guessed from the app name. Set the actual
+`CITYLORE_APP_ORIGIN`, redeploy, then verify hosted cookie attributes, email OTP,
+password endpoint refusal, JWT/Data API ownership and cross-user RLS. Verify OTP
+abuse controls before opening the preview to public judging.
+
+Disabling `AMPLIFY_PREVIEW_ENABLED` stops future workflow deployment jobs; it does
+not cancel an AWS deployment already requested or undo migrations. No production
+deployment, paid-plan upgrade or GitHub account authorization is part of this
+setup.

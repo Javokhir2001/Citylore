@@ -1,0 +1,115 @@
+name: Preview validation and deployment
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pull-request checks never get AWS credentials. No shared dependency caches or
+# uploaded bundles cross the boundary between validation and deployment jobs.
+env:
+  CI: 'true'
+  NEXT_TELEMETRY_DISABLED: '1'
+  AWS_EC2_METADATA_DISABLED: 'true'
+  AWS_AMPLIFY_TELEMETRY: '0'
+  AWS_PAGER: ''
+
+jobs:
+  validate:
+    if: >-
+      github.repository == 'Javokhir2001/Citylore' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner))
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source without retaining repository credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up the tested Node version without a shared cache
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.12.1'
+          package-manager-cache: false
+      - name: Install the locked graph with lifecycle scripts disabled
+        run: npm ci --ignore-scripts --include=optional --no-audit --no-fund
+      - name: Unit and component checks
+        run: npm run test:unit
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Package the application for Amplify
+        run: npm run build:amplify
+      - name: Production HTTP authentication contract against a synthetic peer
+        env:
+          AUTH_TEST_APP_PORT: '3015'
+        run: npm run test:auth
+
+  deploy:
+    needs: validate
+    environment: preview
+    if: >-
+      github.repository == 'Javokhir2001/Citylore' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.AMPLIFY_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    concurrency:
+      group: citylore-amplify-preview
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+      AWS_ROLE_ARN: ${{ secrets.AMPLIFY_PREVIEW_ROLE_ARN }}
+      AMPLIFY_PREVIEW_ENABLED: ${{ vars.AMPLIFY_PREVIEW_ENABLED }}
+    steps:
+      - name: Check out the same source in a fresh credential-free job
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate the source revision and deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ $AWS_ACCOUNT_ID =~ ^[0-9]{12}$ ]]
+          [[ $AWS_ROLE_ARN == "arn:aws:iam::$AWS_ACCOUNT_ID:role/"* ]]
+      - name: Install the checksum-pinned AWS CLI before requesting AWS credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/aws-cli.XXXXXX")"
+          cd "$work"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --show-error --silent --location \
+            https://awscli.amazonaws.com/awscli-exe-linux-aarch64-2.44.0.zip -o awscliv2.zip
+          printf '%s\n' '2fbfc895601ef6c136a4d21e36e866334103377251f773a3d3303b64e7024450  awscliv2.zip' \
+            | sha256sum --check -
+          unzip -q awscliv2.zip
+          ./aws/install --install-dir "$work/installed" --bin-dir "$work/bin"
+          "$work/bin/aws" --version
+          printf '%s\n' "$work/bin" >> "$GITHUB_PATH"
+      - name: Assume the preview-only role using short-lived OIDC credentials
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+        with:
+          aws-region: us-east-2
+          role-to-assume: ${{ secrets.AMPLIFY_PREVIEW_ROLE_ARN }}
+          role-session-name: citylore-preview-${{ github.run_id }}
+          role-duration-seconds: 3600
+          allowed-account-ids: ${{ secrets.AWS_ACCOUNT_ID }}
+          mask-aws-account-id: true
+          unset-current-credentials: true
+          output-credentials: false
+      - name: Upload source to preview and verify the exact deployment
+        shell: bash
+        run: bash scripts/ci/deploy-preview.sh
