@@ -163,17 +163,18 @@ plan's supported retention, set an `env.production.backend.database` override,
 and verify a recovery procedure. Do not deploy production with the preview
 retention merely because the production override is currently empty.
 
-Git branch tracking is configured in Amplify, not by the empty `env` objects in
-this file. The intended initial setup is preview deployments on pushes to `main`
-only, with production, pull-request and fork-pull-request auto-deployments disabled.
-Connecting Git enables production tracking by default: override and read back
-those settings before another push. A Git connection alone does not create the
-managed backend; provision it explicitly before relying on Git deployments.
+Continuous deployment uses [GitHub Actions with AWS OIDC](docs/11-preview-ci.md),
+not an Amplify GitHub App connection. Validation jobs receive no AWS role; a
+separate, disabled-by-default job uploads reviewed `main` to preview using a
+short-lived, preview-scoped role. Production deployments and fork deployment
+jobs are not enabled. The empty `env` objects do not configure CI triggers.
+Provision the managed backend separately before enabling the workflow.
 
 AWS CLI is a provisioning/operations client, not an application runtime service.
 It can run in an authorized workstation, CloudShell or CI job; no continuously
-running VM is required. After connecting GitHub, Amplify pulls and builds the
-repository itself. Configure `CITYLORE_APP_ORIGIN` from the actual preview URL
+running VM is required. GitHub Actions uploads this repository's source, and
+Amplify builds that upload without GitHub account access. Configure
+`CITYLORE_APP_ORIGIN` from the actual preview URL
 reported by AWS, never from arbitrary request headers or a guessed URL. Before
 public exposure, verify hosted auth/Data API/RLS, cookie attributes and OTP abuse
 controls; a synthetic peer or frontend access gate does not prove those controls.

@@ -1,0 +1,47 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadAppConfiguration",
+      "Effect": "Allow",
+      "Action": ["amplifygen3:GetApp", "amplifygen3:ListEnvironments"],
+      "Resource": "arn:aws:amplifygen3:us-east-2:${AWS_ACCOUNT_ID}:app/citylore-ai",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "DeployPreviewOnly",
+      "Effect": "Allow",
+      "Action": ["amplifygen3:GetEnvironment", "amplifygen3:CreateDeployment", "amplifygen3:ListAliases"],
+      "Resource": "arn:aws:amplifygen3:us-east-2:${AWS_ACCOUNT_ID}:app/citylore-ai/environment/preview",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "ReadSourceUploadBranch",
+      "Effect": "Allow",
+      "Action": ["amplifygen3:GetBranch"],
+      "Resource": "arn:aws:amplifygen3:us-east-2:${AWS_ACCOUNT_ID}:app/citylore-ai/environment/preview/branch/source-upload",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "ReadAndTagPreviewDeployment",
+      "Effect": "Allow",
+      "Action": ["amplifygen3:GetDeployment", "amplifygen3:TagResource"],
+      "Resource": "arn:aws:amplifygen3:us-east-2:${AWS_ACCOUNT_ID}:app/citylore-ai/environment/preview/deployment/*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "ReadPreviewAlias",
+      "Effect": "Allow",
+      "Action": ["amplifygen3:GetAlias"],
+      "Resource": "arn:aws:amplifygen3:us-east-2:${AWS_ACCOUNT_ID}:app/citylore-ai/environment/preview/alias/*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "UploadSourceArchive",
+      "Effect": "Allow",
+      "Action": ["amplifygen3:CreateSourceUpload"],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    }
+  ]
+}

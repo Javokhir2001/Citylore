@@ -13,3 +13,6 @@ coverage/
 amplify.local.json
 tests/
 docs/
+.github/
+infra/
+scripts/ci/
