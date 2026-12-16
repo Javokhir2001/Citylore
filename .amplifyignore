@@ -1,0 +1,15 @@
+.git/
+node_modules/
+.next/
+.amplify/
+artifacts/
+coverage/
+.env
+.env.*
+.secrets/
+*.pem
+*.key
+*.tsbuildinfo
+amplify.local.json
+tests/
+docs/

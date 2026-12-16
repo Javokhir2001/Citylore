@@ -1,0 +1,30 @@
+{
+  "name": "citylore-ai",
+  "deploy": {
+    "install": "npm ci --ignore-scripts --include=optional",
+    "build": "npm run build:amplify",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "database": {
+      "maxBackendCapacityUnits": 1,
+      "backupRetentionDays": 1
+    },
+    "auth": {
+      "appName": "CityLore",
+      "emailAndPassword": {
+        "enabled": false
+      },
+      "plugins": {
+        "emailOtp": {
+          "enabled": true
+        }
+      },
+      "trustedOrigins": []
+    }
+  },
+  "env": {
+    "preview": {},
+    "production": {}
+  }
+}
