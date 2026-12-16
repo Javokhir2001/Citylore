@@ -13,8 +13,7 @@ test('cloud config provisions the named backend with email OTP and a pinned buil
     output_directory: '.amplify',
   });
   assert.equal(config.backend.auth.appName, 'CityLore');
-  assert.equal(config.backend.auth.emailAndPassword.enabled, true);
-  assert.equal(config.backend.auth.emailAndPassword.requireEmailVerification, true);
+  assert.deepEqual(config.backend.auth.emailAndPassword, { enabled: false });
   assert.equal(config.backend.auth.plugins.emailOtp.enabled, true);
   assert.deepEqual(config.backend.auth.trustedOrigins, []);
   assert.deepEqual(config.backend.database, {
@@ -27,7 +26,7 @@ test('cloud config provisions the named backend with email OTP and a pinned buil
 test('deployment excludes local credentials, caches and development-only sources', () => {
   const ignored = readFileSync(new URL('.amplifyignore', root), 'utf8').trim().split('\n');
   for (const pattern of ['.git/', 'node_modules/', '.next/', '.amplify/', 'artifacts/',
-    '.env', '.env.*', '.secrets/', '*.pem', '*.key', 'amplify.local.json', 'tests/']) {
+    '.env', '.env.*', '.secrets/', '*.pem', '*.key', 'amplify.local.json', 'tests/', 'docs/']) {
     assert.ok(ignored.includes(pattern), `${pattern} must not be uploaded`);
   }
   for (const required of ['migrations/', 'src/', 'public/', 'package-lock.json']) {

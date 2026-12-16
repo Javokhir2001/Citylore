@@ -13,9 +13,7 @@
     "auth": {
       "appName": "CityLore",
       "emailAndPassword": {
-        "enabled": true,
-        "requireEmailVerification": true,
-        "minPasswordLength": 12
+        "enabled": false
       },
       "plugins": {
         "emailOtp": {

@@ -141,6 +141,36 @@ nonce propagation and logout. The fixture is not a managed backend: it does not
 prove hosted OTP delivery, JWT verification or deployed RLS. Real PostgreSQL
 authorization/transaction tests and this HTTP suite cover different boundaries.
 
+## Deployment
+
+`amplify.jsonc` configures Amplify Gen 3 with email OTP as the only enabled
+sign-in method; password sign-up/sign-in is explicitly disabled. The auth schema
+supports the email-OTP plugin independently of password authentication. Hosted
+verification must confirm OTP works and direct password endpoints are refused.
+The file intentionally uses the strict JSON subset of JSONC, so the configuration
+test can parse it without a separate JSONC dependency.
+
+The one-day backup retention is a preview default, not an approved production
+recovery policy. Before real wallets enter production, explicitly review the
+plan's supported retention, set an `env.production.backend.database` override,
+and verify a recovery procedure. Do not deploy production with the preview
+retention merely because the production override is currently empty.
+
+Git branch tracking is configured in Amplify, not by the empty `env` objects in
+this file. The intended initial setup is preview deployments on pushes to `main`
+only, with production, pull-request and fork-pull-request auto-deployments disabled.
+Connecting Git enables production tracking by default: override and read back
+those settings before another push. A Git connection alone does not create the
+managed backend; provision it explicitly before relying on Git deployments.
+
+AWS CLI is a provisioning/operations client, not an application runtime service.
+It can run in an authorized workstation, CloudShell or CI job; no continuously
+running VM is required. After connecting GitHub, Amplify pulls and builds the
+repository itself. Configure `CITYLORE_APP_ORIGIN` from the actual preview URL
+reported by AWS, never from arbitrary request headers or a guessed URL. Before
+public exposure, verify hosted auth/Data API/RLS, cookie attributes and OTP abuse
+controls; a synthetic peer or frontend access gate does not prove those controls.
+
 ## Server-only admission
 
 `public.begin_ai_operation(subject, action, idempotency_key, fingerprint)` is

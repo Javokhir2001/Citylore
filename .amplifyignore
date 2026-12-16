@@ -12,3 +12,4 @@ coverage/
 *.tsbuildinfo
 amplify.local.json
 tests/
+docs/
