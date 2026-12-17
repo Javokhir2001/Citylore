@@ -6,7 +6,7 @@ A personal AI tour guide: discover nearby landmarks and explore their stories.
 
 The backend foundation includes the published POI catalog, nearby search,
 input validation, transactional profile bootstrap with an idempotent signup grant,
-and server-only credit admission with idempotent operation replay.
+and server-only credit admission, idempotent operation replay and transactional refunds.
 A runnable Next.js + Tailwind application includes landing, Map, Chat, Profile
 and email-OTP sign-in screens. When a backend is configured, same-origin server
 routes validate managed sessions, bootstrap the signed-in user's profile and read
@@ -112,6 +112,10 @@ The suite covers published-only access, denied catalog writes, geographic filter
 query bounds, profile/ledger isolation, signup idempotency, transaction races, and
 committed migration behavior. Admission tests cover same-key races, changed-payload
 rejection, competing spends, atomic rollback, and both deletion-lock orderings.
+Refund tests cover original-charge compensation, duplicate refunds, terminal guards,
+permission denial, corruption and late-write rollback. Committed independent-session
+checks force refund/refund, refund/admission and deletion interleavings. Synthetic
+terminal writers test arbitration only; they do not establish a working finalizer.
 Database tests use explicit managed-auth and restricted service-role fixtures;
 they do not validate hosted JWT/session handling or replace Data API integration tests.
 
@@ -190,11 +194,41 @@ Matching replays never charge again; changed actions or fingerprints are rejecte
 The future calling route must authenticate the session, authorize all referenced
 inputs, and compute the fingerprint from resolved immutable inputs before calling.
 This database helper does not establish caller identity by itself. Provider
-execution, result persistence, refunds, stale-operation recovery, and the public
+execution, result persistence, stale-operation recovery, and the public
 operation-status endpoint are not implemented by this slice. Provider-budget
 reservation (`app.reserve_provider_units`, [cost controls §3](docs/08-cost-ops.md#3-cost-controls-priority-order))
 is also not implemented: the future route must reserve units before provider calls;
 credit admission alone does not bound provider spend.
+
+## Server-only refunds
+
+`public.refund_ai_operation(operation_id uuid)` is executable only by `service_role`.
+It returns `{operation_id, status, balance, refunded}`; `refunded` means **this call**
+performed compensation, not merely that the stored status is `refunded`. The balance
+is the current locked wallet balance. No HTTP refund endpoint is exposed.
+
+Only `pending` and `failed` operations transition to `refunded`. The function reads
+the original owner and charge from the operation, verifies its deterministic debit,
+inserts `REFUND#<operation_id>`, restores that charge and updates status in one
+transaction. Current action prices and the caller's JWT subject cannot redirect or
+reprice compensation. Successful operations and valid repeated refunds are no-ops.
+
+Lock order is subject advisory lock (seed 42), wallet row, then operation row. The
+initial unlocked owner lookup is rechecked after locking. Refunds remain allowed
+while an account drains; they do not bootstrap missing profiles or admit new work.
+Future terminal writers must preserve this lock order whenever they also acquire
+subject/wallet locks and must condition success on the operation still being pending.
+
+Null IDs raise `INVALID_ARGUMENTS`; absent operations, including deletion during
+lock acquisition, raise `OPERATION_NOT_FOUND`. Invalid recorded charges, missing or
+mismatched original debits, and invalid terminal refund entries raise
+`REFUND_INTEGRITY_ERROR` (all SQLSTATE `P0001`). An unexpected existing deterministic
+refund on a non-refunded operation fails with `23505`; it is an integrity fault,
+not a retry to suppress. Failed writes roll back all compensation effects.
+
+This helper does not schedule stale-operation recovery, finalize output, refund
+provider-side spend, or implement the account-deletion workflow. Hosted service-role
+RPC/Data API behavior still requires separate integration verification.
 
 ## Design
 
