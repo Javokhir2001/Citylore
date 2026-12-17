@@ -1,14 +1,20 @@
 "use client";
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Icon } from './icon';
+import { NavigationFeedback } from './navigation-feedback';
 
 const destinations = [
   ['/map', 'Map', 'map'],
   ['/chat', 'Chat', 'chat'],
   ['/profile', 'Profile', 'profile'],
 ] as const;
+
+// useLinkStatus must be inside its Link, not in the component creating the Link.
+function Destination({ label, icon }: { label: string; icon: 'map' | 'chat' | 'profile' }) {
+  const { pending } = useLinkStatus();
+  return <NavigationFeedback label={label} icon={icon} pending={pending} />;
+}
 
 export function Navigation() {
   const path = usePathname();
@@ -32,8 +38,7 @@ export function Navigation() {
             compact:min-w-0 compact:flex-1 compact:flex-col compact:gap-1
             compact:text-[0.6875rem]"
         >
-          <Icon name={icon} />
-          {label}
+          <Destination label={label} icon={icon} />
         </Link>
       ))}
     </nav>
