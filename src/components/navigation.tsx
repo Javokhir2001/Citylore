@@ -10,6 +10,10 @@ const destinations = [
   ['/profile', 'Profile', 'profile'],
 ] as const;
 
+// These routes render public shells only; account data is fetched client-side.
+// Full prefetch reuses Next's default prefetched-page cache window. Revisit this
+// choice before adding personalized server-rendered content to any tab.
+
 // useLinkStatus must be inside its Link, not in the component creating the Link.
 function Destination({ label, icon }: { label: string; icon: 'map' | 'chat' | 'profile' }) {
   const { pending } = useLinkStatus();
@@ -31,6 +35,7 @@ export function Navigation() {
         <Link
           key={href}
           href={href}
+          prefetch={true}
           aria-current={path === href ? 'page' : undefined}
           className="flex min-h-12 min-w-[84px] items-center justify-center gap-2
             rounded-sm text-xs hover:bg-surface aria-[current=page]:font-bold

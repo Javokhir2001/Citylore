@@ -14,6 +14,7 @@ await writeFile(new URL('package.json', root), '{"type":"commonjs"}');
 for (const [source, target] of [
   ['components/icon.tsx', 'icon.js'],
   ['components/navigation-feedback.tsx', 'navigation-feedback.js'],
+  ['components/navigation.tsx', 'navigation.js'],
   ['app/loading.tsx', 'loading.js'],
 ]) {
   const input = await readFile(new URL(`../../src/${source}`, import.meta.url), 'utf8');
@@ -25,6 +26,32 @@ for (const [source, target] of [
 }
 const { NavigationFeedback } = require(fileURLToPath(new URL('navigation-feedback.js', root)));
 const { default: Loading } = require(fileURLToPath(new URL('loading.js', root)));
+test('all public tab shells request full prefetch, including dynamic page content', () => {
+  // Inspect the props handed to the framework; production-browser tests cover
+  // Next's actual prefetch/cache behavior separately.
+  const linkPath = require.resolve('next/link');
+  require(linkPath);
+  const saved = require.cache[linkPath].exports;
+  const links = [];
+  function Link({ href, prefetch, children, ...props }) {
+    links.push({ href, prefetch });
+    return createElement('a', { href, ...props }, children);
+  }
+  Link.useLinkStatus = () => ({ pending: false });
+  require.cache[linkPath].exports = Link;
+  try {
+    const { Navigation } = require(fileURLToPath(new URL('navigation.js', root)));
+    const { PathnameContext } = require('next/dist/shared/lib/hooks-client-context.shared-runtime');
+    renderToStaticMarkup(createElement(PathnameContext.Provider, { value: '/map' }, createElement(Navigation)));
+    assert.deepEqual(links, [
+      { href: '/map', prefetch: true },
+      { href: '/chat', prefetch: true },
+      { href: '/profile', prefetch: true },
+    ]);
+  } finally {
+    require.cache[linkPath].exports = saved;
+  }
+});
 for (const [label, icon] of [['Map', 'map'], ['Chat', 'chat'], ['Profile', 'profile']]) {
   test(`pending ${label} navigation keeps its label and announces progress`, () => {
     const html = renderToStaticMarkup(createElement(NavigationFeedback, { label, icon, pending: true }));
