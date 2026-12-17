@@ -11,6 +11,7 @@ const admin = testDatabase();
 let cleanupAllowed = false;
 const createdRoles = [];
 let originalExtensions = new Set();
+let fixtureExtensionsSchema = false;
 let evidence;
 try {
   await admin.connect();
@@ -29,6 +30,12 @@ try {
     'this smoke requires its synthetic platform roles to be absent');
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
   cleanupAllowed = true;
+  if (!(await admin.query("SELECT to_regnamespace('extensions') IS NOT NULL AS present")).rows[0].present) {
+    // Synthetic platform setup only; cloud migrations must not create this schema.
+    await admin.query('CREATE SCHEMA extensions');
+    fixtureExtensionsSchema = true;
+    await admin.query('GRANT USAGE ON SCHEMA extensions TO PUBLIC');
+  }
   for (const role of roles) {
     await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
     createdRoles.push(role);
@@ -61,8 +68,11 @@ try {
   }
   const bootstrap = await bootstrapCommitChecks(admin);
   const admission = await admissionCommitChecks(admin);
+  const namespaces = await admin.query(`SELECT e.extname,n.nspname FROM pg_extension e
+    JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname IN ('postgis','vector') ORDER BY e.extname`);
+  assert.deepEqual(namespaces.rows, [{extname:'postgis',nspname:'extensions'},{extname:'vector',nspname:'extensions'}]);
   evidence = { committedMigrationSmoke: 'passed', appliedInSeparateTransactions: names,
-    freshConnectionRestrictedRoleRead: 'passed', bootstrap, admission };
+    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission };
 } finally {
   try {
     if (cleanupAllowed) {
@@ -88,6 +98,7 @@ try {
         for (const extension of ['vector', 'postgis']) {
           if (!originalExtensions.has(extension)) await admin.query(`DROP EXTENSION IF EXISTS ${extension}`);
         }
+        if (fixtureExtensionsSchema) await admin.query('DROP SCHEMA extensions');
         for (const role of createdRoles) {
           await admin.query(`REVOKE USAGE ON SCHEMA public FROM ${role}`);
           await admin.query(`DROP ROLE ${role}`);

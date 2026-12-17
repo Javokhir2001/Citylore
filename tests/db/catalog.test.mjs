@@ -73,7 +73,7 @@ test('equal-distance results use UUID tie breaking and SQL defaults', async () =
   await withCatalog(async (client) => {
     await client.query(`INSERT INTO public.pois (id,city_id,name,category,location,hook,story,status)
       VALUES ('00000000-0000-4000-8000-000000000009','test-city','Tied','other',
-        public.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'),'Synthetic','Synthetic','published')`);
+        extensions.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'),'Synthetic','Synthetic','published')`);
     await client.query('SET LOCAL ROLE authenticated');
     const result = await client.query('SELECT name FROM public.nearby_pois(41.3,69.24)');
     assert.deepEqual(result.rows.map((row) => row.name), ['Center','Tied','Nearby']);
@@ -94,7 +94,7 @@ for (const args of [[91,69.24,1000,20],[41.3,181,1000,20],['NaN',69.24,1000,20],
 }
 
 for (const role of ['anon','authenticated']) {
-  for (const sql of ["INSERT INTO public.cities (id,name,center) VALUES ('forged','Forged',public.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'))",
+  for (const sql of ["INSERT INTO public.cities (id,name,center) VALUES ('forged','Forged',extensions.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'))",
     "UPDATE public.pois SET name='Forged'", 'DELETE FROM public.pois']) {
     test(`${role} cannot ${sql.split(' ')[0]} catalog data`, async () => {
       await withCatalog(async (client) => {
@@ -122,7 +122,7 @@ test('publication is draft/published, not timestamp scheduling', async () => {
 test('a new POI defaults to draft and version one', async () => {
   await withCatalog(async (client) => {
     const result = await client.query(`INSERT INTO public.pois (city_id,name,category,location,hook,story)
-      VALUES ('test-city','Synthetic new POI','other',public.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'),'', '')
+      VALUES ('test-city','Synthetic new POI','other',extensions.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'),'', '')
       RETURNING status,version,facts,sources,story_only`);
     assert.deepEqual(result.rows[0], { status:'draft',version:1,facts:[],sources:[],story_only:false });
   });
@@ -151,8 +151,8 @@ test('photo references have the designed vector dimension and remain private', a
   await withCatalog(async (client) => {
     const result = await client.query(`INSERT INTO public.poi_photos (poi_id,s3_key,embedding,embedding_model,status)
       VALUES ('00000000-0000-4000-8000-000000000001','synthetic/reference.jpg',
-        array_fill(0::real,ARRAY[1024])::public.vector,'synthetic-model','ready')
-      RETURNING public.vector_dims(embedding) AS dimensions`);
+        array_fill(0::real,ARRAY[1024])::extensions.vector,'synthetic-model','ready')
+      RETURNING extensions.vector_dims(embedding) AS dimensions`);
     assert.equal(result.rows[0].dimensions, 1024);
     const access = await client.query(`SELECT has_schema_privilege('authenticated','app','USAGE') AS private_schema,
       has_any_column_privilege('authenticated','public.poi_photos','SELECT') AS photos`);

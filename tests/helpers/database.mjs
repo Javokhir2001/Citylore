@@ -7,14 +7,22 @@ import { testDatabase } from '../../scripts/testing/database.mjs';
 // The separate committed smoke proves migration installation from scratch.
 export function databaseSuite({ seedCatalog = false } = {}) {
   const fixtureExtensions = [];
+  let fixtureExtensionsSchema = false;
   before(async () => {
     const client = testDatabase();
     try {
       await client.connect();
+      const schema = await client.query("SELECT to_regnamespace('extensions') IS NOT NULL AS present");
+      if (!schema.rows[0].present) {
+        // Model the pre-existing platform namespace; migrations must not create it.
+        await client.query('CREATE SCHEMA extensions');
+        await client.query('GRANT USAGE ON SCHEMA extensions TO PUBLIC');
+        fixtureExtensionsSchema = true;
+      }
       const present = new Set((await client.query('SELECT extname FROM pg_extension')).rows.map((row) => row.extname));
       for (const extension of ['postgis','vector']) {
         if (!present.has(extension)) {
-          await client.query(`CREATE EXTENSION ${extension} WITH SCHEMA public CASCADE`);
+          await client.query(`CREATE EXTENSION ${extension} WITH SCHEMA extensions CASCADE`);
           fixtureExtensions.push(extension);
         }
       }
@@ -25,6 +33,7 @@ export function databaseSuite({ seedCatalog = false } = {}) {
     try {
       await client.connect();
       for (const extension of [...fixtureExtensions].reverse()) await client.query(`DROP EXTENSION ${extension}`);
+      if (fixtureExtensionsSchema) await client.query('DROP SCHEMA extensions');
       await client.query('CHECKPOINT');
     } finally { await client.end(); }
   });
