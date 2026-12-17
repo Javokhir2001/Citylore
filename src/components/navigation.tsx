@@ -1,14 +1,24 @@
 "use client";
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Icon } from './icon';
+import { NavigationFeedback } from './navigation-feedback';
 
 const destinations = [
   ['/map', 'Map', 'map'],
   ['/chat', 'Chat', 'chat'],
   ['/profile', 'Profile', 'profile'],
 ] as const;
+
+// These routes render public shells only; account data is fetched client-side.
+// Full prefetch reuses Next's default prefetched-page cache window. Revisit this
+// choice before adding personalized server-rendered content to any tab.
+
+// useLinkStatus must be inside its Link, not in the component creating the Link.
+function Destination({ label, icon }: { label: string; icon: 'map' | 'chat' | 'profile' }) {
+  const { pending } = useLinkStatus();
+  return <NavigationFeedback label={label} icon={icon} pending={pending} />;
+}
 
 export function Navigation() {
   const path = usePathname();
@@ -25,6 +35,7 @@ export function Navigation() {
         <Link
           key={href}
           href={href}
+          prefetch={true}
           aria-current={path === href ? 'page' : undefined}
           className="flex min-h-12 min-w-[84px] items-center justify-center gap-2
             rounded-sm text-xs hover:bg-surface aria-[current=page]:font-bold
@@ -32,8 +43,7 @@ export function Navigation() {
             compact:min-w-0 compact:flex-1 compact:flex-col compact:gap-1
             compact:text-[0.6875rem]"
         >
-          <Icon name={icon} />
-          {label}
+          <Destination label={label} icon={icon} />
         </Link>
       ))}
     </nav>
