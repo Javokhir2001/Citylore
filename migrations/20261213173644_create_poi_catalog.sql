@@ -1,6 +1,6 @@
 -- Initial catalog baseline from docs/03-data-model.md.
-CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA public CASCADE;
-CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA public CASCADE;
+CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA extensions CASCADE;
+CREATE EXTENSION IF NOT EXISTS "vector" WITH SCHEMA extensions CASCADE;
 
 CREATE SCHEMA app;
 REVOKE ALL ON SCHEMA app FROM PUBLIC, anon, authenticated;
@@ -16,7 +16,7 @@ REVOKE ALL ON FUNCTION app.touch_updated_at() FROM PUBLIC, anon, authenticated;
 CREATE TABLE public.cities (
   id text PRIMARY KEY,
   name text NOT NULL,
-  center public.geography(Point, 4326) NOT NULL,
+  center extensions.geography(Point, 4326) NOT NULL,
   default_zoom integer NOT NULL DEFAULT 13,
   status text NOT NULL DEFAULT 'active'
 );
@@ -33,7 +33,7 @@ CREATE TABLE public.pois (
   name_local text,
   category text NOT NULL CHECK (category IN
     ('landmark', 'mosaic', 'bazaar', 'museum', 'metro', 'street', 'other')),
-  location public.geography(Point, 4326) NOT NULL,
+  location extensions.geography(Point, 4326) NOT NULL,
   hook text NOT NULL,
   story text NOT NULL,
   story_draft text,
@@ -63,7 +63,7 @@ CREATE TABLE public.poi_photos (
   poi_id uuid NOT NULL REFERENCES public.pois(id) ON DELETE CASCADE,
   s3_key text NOT NULL UNIQUE,
   license text NOT NULL DEFAULT 'own',
-  embedding public.vector(1024),
+  embedding extensions.vector(1024),
   embedding_model text,
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'ready', 'failed', 'deleting')),
