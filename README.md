@@ -6,7 +6,8 @@ A personal AI tour guide: discover nearby landmarks and explore their stories.
 
 The backend foundation includes the published POI catalog, nearby search,
 input validation, transactional profile bootstrap with an idempotent signup grant,
-and server-only credit admission, idempotent operation replay and transactional refunds.
+and server-only credit admission, idempotent operation replay, transactional refunds,
+conversation-bound admission and atomic text-result finalization.
 A runnable Next.js + Tailwind application includes landing, Map, Chat, Profile
 and email-OTP sign-in screens. When a backend is configured, same-origin server
 routes validate managed sessions, bootstrap the signed-in user's profile and read
@@ -194,7 +195,7 @@ Matching replays never charge again; changed actions or fingerprints are rejecte
 The future calling route must authenticate the session, authorize all referenced
 inputs, and compute the fingerprint from resolved immutable inputs before calling.
 This database helper does not establish caller identity by itself. Provider
-execution, result persistence, stale-operation recovery, and the public
+execution, stale-operation recovery, and the public
 operation-status endpoint are not implemented by this slice. Provider-budget
 reservation (`app.reserve_provider_units`, [cost controls §3](docs/08-cost-ops.md#3-cost-controls-priority-order))
 is also not implemented: the future route must reserve units before provider calls;
@@ -229,6 +230,57 @@ not a retry to suppress. Failed writes roll back all compensation effects.
 This helper does not schedule stale-operation recovery, finalize output, refund
 provider-side spend, or implement the account-deletion workflow. Hosted service-role
 RPC/Data API behavior still requires separate integration verification.
+
+## Conversation-bound result persistence
+
+`public.begin_ai_conversation_operation(subject, action, key, fingerprint, conversation_id)`
+is the service-only admission entry point for `chat_message` and `photo_id` results.
+It validates the conversation owner and atomically binds a fresh operation to that
+conversation alongside the existing debit. A replay into a different conversation
+raises `OPERATION_CONTEXT_MISMATCH`, even if it has the same owner. Legacy unbound
+operations are not retroactively attached. The old admission RPC remains available
+for other future workflows; it does not create a finalizable conversation binding.
+
+`public.finalize_ai_operation(operation_id, new_status, result_msg)` is service-only
+and returns `{operation_id, status, result_message_id, replay}`. `new_status` is
+`succeeded` or `failed`; failure requires a SQL NULL result. Success accepts exactly
+`{conversation_id: <UUID string>, content: <nonblank string up to 32000 characters>}`.
+For content, nonblank means neither empty nor composed solely of ASCII whitespace:
+space, horizontal tab (HT), line feed (LF), vertical tab (VT), form feed (FF), and
+carriage return (CR). Other Unicode whitespace is not rejected by this blankness
+check. Accepted content is persisted unchanged, without trimming or normalization.
+This slice persists text only: structured POI/photo/audio output and narration
+finalization are deferred; their canonical message columns remain reserved/null.
+
+The finalizer takes the subject advisory lock, wallet, operation, then conversation
+row. On a pending success it inserts the assistant message, advances the conversation
+timestamp without moving it backward and stores the operation's unique result pointer
+and success state in the same transaction. Failure writes no output and leaves the
+charge eligible for refund. Existing terminal states are returned with `replay=true`;
+valid replays never replace content or timestamps. A success replay validates that its
+stored message still has the correct owner, operation, conversation and assistant role.
+Always inspect the returned status: a late success request can return `refunded`.
+
+The tombstone is checked under the subject lock, including on replay. Deletion winning
+prevents late output; success winning commits a visible result before deletion acquires
+the lock. Refund winning leaves no durable result; success winning prevents compensation.
+These outcomes are tested using the real finalizer on independent PostgreSQL sessions,
+with both commit and rollback interleavings.
+
+Conversations/messages have owner-only reads and no browser mutation grants. Creation
+and transcript-management HTTP/RPC workflows, user-message persistence, UI integration,
+provider execution/budget reservation, stale sweeping and account deletion remain future
+work. Tests provision conversations as explicit synthetic fixtures, not a shipped
+conversation-creation endpoint. The future privileged route must validate sessions,
+authorize inputs, compute immutable fingerprints and reserve provider spend first.
+
+Invalid finalizer input raises `INVALID_ARGUMENTS`; missing work raises
+`OPERATION_NOT_FOUND`; wrong/unbound conversation context raises
+`OPERATION_CONTEXT_MISMATCH`; inconsistent persisted result links raise
+`FINALIZATION_INTEGRITY_ERROR`; missing/foreign conversations raise
+`CONVERSATION_NOT_FOUND`; tombstoned subjects raise `ACCOUNT_DELETING` (SQLSTATE `P0001`).
+Errors roll back the statement's writes. Hosted service-role/Data API behavior is not
+established by these local PostgreSQL tests.
 
 ## Design
 
