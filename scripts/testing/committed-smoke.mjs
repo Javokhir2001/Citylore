@@ -5,6 +5,7 @@ import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { testDatabase } from './database.mjs';
 import { bootstrapCommitChecks } from '../../tests/helpers/bootstrap-races.mjs';
 import { admissionCommitChecks } from '../../tests/helpers/admission-races.mjs';
+import { refundCommitChecks } from '../../tests/helpers/refund-races.mjs';
 
 const roles = ['anon', 'authenticated', 'service_role'];
 const admin = testDatabase();
@@ -26,6 +27,7 @@ try {
   assert.equal((await admin.query("SELECT to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.ensure_profile()') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.begin_ai_operation(text,text,text,text)') IS NULL AS pristine")).rows[0].pristine, true);
+  assert.equal((await admin.query("SELECT to_regprocedure('public.refund_ai_operation(uuid)') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [roles])).rowCount, 0,
     'this smoke requires its synthetic platform roles to be absent');
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
@@ -68,17 +70,19 @@ try {
   }
   const bootstrap = await bootstrapCommitChecks(admin);
   const admission = await admissionCommitChecks(admin);
+  const refunds = await refundCommitChecks(admin);
   const namespaces = await admin.query(`SELECT e.extname,n.nspname FROM pg_extension e
     JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname IN ('postgis','vector') ORDER BY e.extname`);
   assert.deepEqual(namespaces.rows, [{extname:'postgis',nspname:'extensions'},{extname:'vector',nspname:'extensions'}]);
   evidence = { committedMigrationSmoke: 'passed', appliedInSeparateTransactions: names,
-    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission };
+    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission, refunds };
 } finally {
   try {
     if (cleanupAllowed) {
       await admin.query('BEGIN');
       try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
+        await admin.query('DROP FUNCTION IF EXISTS public.refund_ai_operation(uuid)');
         await admin.query('DROP FUNCTION IF EXISTS public.begin_ai_operation(text,text,text,text)');
         await admin.query('DROP FUNCTION IF EXISTS public.ensure_profile()');
         await admin.query('DROP FUNCTION IF EXISTS public.nearby_pois(double precision,double precision,integer,integer)');
@@ -111,6 +115,7 @@ try {
           AND to_regclass('public.poi_photos') IS NULL
           AND to_regprocedure('public.ensure_profile()') IS NULL
           AND to_regprocedure('public.begin_ai_operation(text,text,text,text)') IS NULL
+          AND to_regprocedure('public.refund_ai_operation(uuid)') IS NULL
           AND to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS clean`);
         assert.equal(clean.rows[0].clean,true,'test fixture cleanup readback failed');
         assert.equal((await admin.query('SELECT count(*)::integer AS count FROM pg_roles WHERE rolname=ANY($1)',[createdRoles])).rows[0].count,0);
