@@ -67,7 +67,7 @@ backend access, CSP and cookie behavior still need verification on the hosted UR
 ## Development
 
 Requirements:
-- Node.js 22.18 or later.
+- Node.js 24.24.0+ (24.x) or 26.15.1+ (26.x). CI pins 26.15.1.
 - A disposable PostgreSQL 17 database with PostGIS and pgvector available.
 
 Install the locked development dependencies:
@@ -92,6 +92,13 @@ npm start
 The build uses platform-specific native compiler/CSS dependencies from the lockfile;
 do not omit optional dependencies. No remote fonts or external API configuration
 are required for this shell.
+
+Next.js is pinned to 16.5.3 and React typings to 19.3.4. TypeScript stays at
+6.0.3: the 7.1.2 CLI typecheck passed, but its changed compiler API broke the
+existing UI test loaders. A compiler-API migration is a separate change, not part
+of this security update. The supported Node floors above apply to developer and
+build environments; the managed hosting runtime's actual patch level must be
+verified separately before deployment.
 
 Run validation that does not need a database:
 

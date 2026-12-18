@@ -38,7 +38,7 @@ jobs:
       - name: Set up the tested Node version without a shared cache
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '26.12.1'
+          node-version: '26.15.1'
           package-manager-cache: false
       - name: Install the locked graph with lifecycle scripts disabled
         run: npm ci --ignore-scripts --include=optional --no-audit --no-fund
