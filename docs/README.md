@@ -1,6 +1,6 @@
 # CityLore AI — Design Docs
 
-**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace.
+**CityLore AI**: a planned open cultural-exploration platform connecting visitors with residents' stories, local facts and practical insights, beyond the usual tourist landmarks. Community contributions remain a future moderated feature; the first pilot is Tashkent and the long-term audience is worldwide.
 
 > **Status:** these documents describe the proposed architecture. The initial catalog migrations, nearby lookup and tests are implemented; the remaining features and hosted integrations are not yet verified. See the root README for the runnable scope.
 > **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).

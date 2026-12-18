@@ -6,6 +6,38 @@ Owner-approved product direction; **planned, not implemented**. This document do
 
 CityLore should let people share a personal story about a place that matters to them and could matter to others. Contributors need not be administrators or professional guides. Travelers and residents should be able to discover those places, read the stories and, only when an author chooses, explore the possibility of meeting them. Local participation is a product commitment, not a claim that a contributor community or partnership already exists.
 
+## Vision, leadership and sustainability
+
+Help visitors understand a city's everyday life and spirit, beyond a checklist of
+famous landmarks. Residents' personal accounts can contain useful facts, customs
+and practical insights; retain their sources and context instead of treating all
+personal stories as either fiction or authoritative history.
+
+The audience and ambition are worldwide. Tashkent is a bounded first pilot, not a
+restriction on who the platform is for. Serving millions of users and enabling
+active local contributor communities is a long-term ambition, not present traction,
+a capacity benchmark or a fixed first-year promise. Language goals are Uzbek,
+English, Spanish, French and German; ship each only with suitable content and
+language-quality checks. Existing application language preferences are narrower
+and must not be presented as proof of this planned coverage.
+
+The founder intends to lead the product vision and continued development, remain
+technically involved, recruit collaborators and make priorities understandable to
+contributors. Public design decisions, contributor feedback and accountable
+moderation should guide that work. This is not a claim that a formal cooperative,
+community-governance body or staffed organization already exists.
+
+Aim for an independent, financially sustainable open-source project. Retain useful
+public resources and keep approved reading/contribution outside AI credit charges.
+Paid AI credits should help fund not just inference but infrastructure, moderation
+and maintenance work. Optional hosted services, institutional support or service
+contracts are candidate revenue paths, not established customers, grants, payment
+processing or creator payouts. Validate willingness to pay, maintenance staffing,
+abuse costs and recurring revenue against measured operating costs. Do not promise
+perfect usefulness, guaranteed self-sufficiency or indefinite unpaid maintenance.
+Open-source code does not silently license contributors' stories or remove their
+agreed publication/AI-use choices.
+
 ## Contribution and publication
 
 - Let any eligible signed-in user submit a place-linked story. Open contribution does not mean automatic publication or a change to anonymous-access policy.

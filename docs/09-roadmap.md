@@ -24,6 +24,24 @@ acceptance criteria. Resolve the exact permissions, moderation capacity and safe
 rules before exposing a new user-content surface; do not treat an AI filter as
 moderation or a story submission as consent to meet.
 
+## Vision and sustainability gates
+
+The long-term audience is worldwide, with an ambition to reach millions of users
+and active local contributors. Tashkent remains the first learning pilot. Scope
+expansion depends on useful content, willing contributors, moderation capacity and
+measured reliability/cost, not a user-count promise. Language goals are Uzbek,
+English, Spanish, French and German; these are future quality-gated capabilities,
+not a change to current language preference enums.
+
+Lead the project as a sustained product and contributor effort, not an endless
+solo prototype. Validate recurring revenue for AI, infrastructure, moderation and
+maintenance. Usage credits and optional hosted/institutional services are candidate
+mechanisms; keep approved reading/contribution outside AI credit charging and code
+open source, with explicit contributor rights. No current paid customers, partners,
+profitable operation or guaranteed self-sufficiency is implied. The detailed
+[vision and sustainability plan](12-community-stories-plan.md#vision-leadership-and-sustainability)
+sets the boundaries.
+
 ## Phase 1 — Real users in Tashkent (weeks after submission)
 
 | Item | Trigger | How it lands |

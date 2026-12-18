@@ -1,13 +1,16 @@
 # CityLore AI
 
-A personal AI tour guide: discover nearby landmarks and explore their stories.
+CityLore helps visitors experience a city's spirit through residents' stories,
+local knowledge and AI-assisted exploration beyond the usual tourist landmarks.
 
 ## Planned direction: an open contribution platform
 
 CityLore is intended to grow beyond an admin-authored catalog. Any eligible
 signed-in person should be able to submit a story about a place that matters to
-them, with author attribution and moderation before publication. Personal memories
-and oral accounts will be labeled separately from researched historical claims.
+them, with author attribution and moderation before publication. Stories can carry
+practical insights, local customs and facts that help explain everyday life, not
+only personal memories. Personal recollections, oral accounts and sourced factual
+claims will retain their context, attribution and correction paths.
 Travelers and residents could discover those places and stories; authors could
 also explicitly opt into the possibility of meeting visitors. Publishing a story
 will not imply consent to contact or expose private details, and any encounter
@@ -25,6 +28,24 @@ admin-curated. Community submissions, moderation tools and optional encounters
 will be separate reviewed work after the basic map/chat path. See the
 [community stories plan](docs/12-community-stories-plan.md) and
 [roadmap](docs/09-roadmap.md) for delivery order, safety gates and open decisions.
+
+The intended audience is worldwide: independent travelers seeking more than major
+attractions, curious residents and local contributors. Tashkent is the first pilot,
+not a permanent geographic restriction. The long-term ambition is to serve millions
+of people with active local contributor communities; this is a vision, not a claim
+of current users, tested capacity or a fellowship-year delivery guarantee. Planned
+language goals are Uzbek, English, Spanish, French and German, subject to actual
+translation, content availability and quality evaluation; these are not shipped
+language capabilities.
+
+The project should sustain useful public resources rather than depend indefinitely
+on grants or unpaid work. Metered AI credits are intended to support inference,
+infrastructure, moderation and maintenance. Optional hosted services or institutional
+support are possibilities to validate, not existing revenue or partnerships. The
+code remains open source; contribution rights and content licensing remain explicit
+and separate. Pricing, willingness to pay and full operating costs must be tested
+before claiming the project is self-sustaining. See the
+[sustainability and leadership plan](docs/12-community-stories-plan.md#vision-leadership-and-sustainability).
 
 ## Status
 

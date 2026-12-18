@@ -2,13 +2,14 @@
 
 ## 1. One-liner
 
-**CityLore AI is a personal AI tour guide in your pocket: open the map, point your camera, and the city tells you its stories — at your own pace, no group tour required.**
+**CityLore helps visitors experience a city's spirit through residents' stories, local knowledge and AI-assisted exploration beyond the usual tourist landmarks.** This is the product direction; the implemented scope remains documented in the root README.
 
 ## 2. Problem
 
 - Group tours are scheduled, slow, expensive, and social when you don't want them to be.
 - Solo travelers and layover tourists (3 hours between flights) have dead time they'd love to spend meaningfully but can't commit to a tour's schedule.
 - Googling "what is this building" mid-walk is slow, fragmented, and gives Wikipedia prose, not stories.
+- A landmark checklist does not necessarily help a visitor understand everyday life, local customs or why a place matters to residents. Personal stories can add factual context and practical knowledge as well as individual memories; moderation, attribution and corrections remain necessary.
 
 ## 3. Target users
 
@@ -19,6 +20,15 @@
 | **Curious local** | Lives in the city, never knew the stories | Rediscovery of their own streets |
 
 Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, Amir Timur Square, metro-station mosaics — visually distinctive, underserved by tour content, and we can curate it with first-hand quality).
+
+The intended audience is worldwide, including independent travelers, curious
+residents and people contributing local knowledge. Tashkent is the first pilot,
+not a permanent limit. Millions of users and an active international contributor
+community are long-term ambitions, not current traction or a committed first-year
+scale target. Sustainability means funding moderation, maintainers and infrastructure
+as well as AI calls; proposed credits/hosted services must be validated against real
+costs and willingness to pay, without selling publication approval or contributor
+control. See `12-community-stories-plan.md` for the vision and operating-model boundaries.
 
 ## 3.1 Planned community direction
 
@@ -66,7 +76,7 @@ Both serve evaluators and visitors (demo-access requirements) with **no metered 
 3. **Profile** (`/profile`)
    - Credit balance + transaction history (ledger, not just a number — this is the commercial-potential exhibit).
    - "Get demo credits" button (demo stand-in for purchase; Stripe is roadmap).
-   - Language preference (stories are generated, so any Claude-supported language is nearly free to offer — EN/RU/UZ at launch), sign-out, delete account.
+   - Language preference, sign-out, delete account. Current profile preferences are `en`/`ru`/`uz`; planned language goals are Uzbek, English, Spanish, French and German. New languages require actual UI/content support and quality evaluation; generation support alone does not prove readiness or negligible cost.
 
 4. **Admin panel** (`/admin`, admin role only, hidden from nav)
    - POI CRUD: name, coordinates (map-click or EXIF from photo), category, story content (the curated lore), photos.
