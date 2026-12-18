@@ -1,6 +1,8 @@
 # CityLore AI — Design Docs
 
-**CityLore AI**: a planned open cultural-exploration platform connecting visitors with residents' stories, local facts and practical insights, beyond the usual tourist landmarks. Community contributions remain a future moderated feature; the first pilot is Tashkent and the long-term audience is worldwide.
+**CityLore AI**: a personal AI guide to the city around you, in development. The repository currently provides a runnable application shell and authenticated catalog/profile flows; completing the interactive map and grounded text-chat path on Amplify is the immediate priority. See the root README for implemented versus deferred behavior.
+
+The later community direction would let residents share moderated stories, local facts and practical insights, with attribution, consent and corrections. It is roadmap work, not a current demo capability; the first pilot is Tashkent and the long-term audience is worldwide. See [the community plan](12-community-stories-plan.md).
 
 > **Status:** these documents describe the proposed architecture. The initial catalog migrations, nearby lookup and tests are implemented; the remaining features and hosted integrations are not yet verified. See the root README for the runnable scope.
 > **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).

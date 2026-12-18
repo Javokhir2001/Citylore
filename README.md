@@ -1,51 +1,9 @@
 # CityLore AI
 
-CityLore helps visitors experience a city's spirit through residents' stories,
-local knowledge and AI-assisted exploration beyond the usual tourist landmarks.
-
-## Planned direction: an open contribution platform
-
-CityLore is intended to grow beyond an admin-authored catalog. Any eligible
-signed-in person should be able to submit a story about a place that matters to
-them, with author attribution and moderation before publication. Stories can carry
-practical insights, local customs and facts that help explain everyday life, not
-only personal memories. Personal recollections, oral accounts and sourced factual
-claims will retain their context, attribution and correction paths.
-Travelers and residents could discover those places and stories; authors could
-also explicitly opt into the possibility of meeting visitors. Publishing a story
-will not imply consent to contact or expose private details, and any encounter
-will require mutual agreement and appropriate safety controls.
-
-The existing usage-credit model stays: AI inference and infrastructure maintenance
-have real costs. Approved browsing/reading should not consume AI credits; credits
-will not buy moderation approval or access to an author's private contact details.
-These are application usage credits, not a cryptocurrency. Content licensing,
-contributor permissions and any AI use of stories need explicit decisions; open
-source code does not automatically license every submitted story or photograph.
-
-**This direction is planned, not implemented.** The current content workflow is
-admin-curated. Community submissions, moderation tools and optional encounters
-will be separate reviewed work after the basic map/chat path. See the
-[community stories plan](docs/12-community-stories-plan.md) and
-[roadmap](docs/09-roadmap.md) for delivery order, safety gates and open decisions.
-
-The intended audience is worldwide: independent travelers seeking more than major
-attractions, curious residents and local contributors. Tashkent is the first pilot,
-not a permanent geographic restriction. The long-term ambition is to serve millions
-of people with active local contributor communities; this is a vision, not a claim
-of current users, tested capacity or a fellowship-year delivery guarantee. Planned
-language goals are Uzbek, English, Spanish, French and German, subject to actual
-translation, content availability and quality evaluation; these are not shipped
-language capabilities.
-
-The project should sustain useful public resources rather than depend indefinitely
-on grants or unpaid work. Metered AI credits are intended to support inference,
-infrastructure, moderation and maintenance. Optional hosted services or institutional
-support are possibilities to validate, not existing revenue or partnerships. The
-code remains open source; contribution rights and content licensing remain explicit
-and separate. Pricing, willingness to pay and full operating costs must be tested
-before claiming the project is self-sustaining. See the
-[sustainability and leadership plan](docs/12-community-stories-plan.md#vision-leadership-and-sustainability).
+A personal AI guide to the city around you, in development: discover places and
+explore their stories. The current application provides the shell, sign-in and
+authenticated catalog/profile flows; live map tiles and AI storytelling are not
+complete. The runnable Amplify tour-guide path is the immediate delivery priority.
 
 ## Status
 
@@ -240,6 +198,21 @@ operation-status endpoint are not implemented by this slice. Provider-budget
 reservation (`app.reserve_provider_units`, [cost controls §3](docs/08-cost-ops.md#3-cost-controls-priority-order))
 is also not implemented: the future route must reserve units before provider calls;
 credit admission alone does not bound provider spend.
+
+## Later roadmap: moderated community stories
+
+After the working map/text-chat flow, CityLore may grow into a moderated platform
+for residents' personal stories, local facts and practical insights, with explicit
+attribution, correction and publication/AI-use permissions. Optional author
+encounters require separate mutual consent and safety gates; credits never buy
+approval or private contact details. Approved reading stays outside AI charging.
+
+This is future work, not part of the current demo or implemented scope. Worldwide
+coverage, additional languages, long-term scale and a sustainable operating model
+remain goals to validate. The detailed [community stories plan](docs/12-community-stories-plan.md),
+[vision and sustainability plan](docs/12-community-stories-plan.md#vision-leadership-and-sustainability)
+and [roadmap](docs/09-roadmap.md) preserve that direction without displacing the
+runnable Amplify tour-guide work.
 
 ## Design
 
