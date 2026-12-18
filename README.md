@@ -2,6 +2,30 @@
 
 A personal AI tour guide: discover nearby landmarks and explore their stories.
 
+## Planned direction: an open contribution platform
+
+CityLore is intended to grow beyond an admin-authored catalog. Any eligible
+signed-in person should be able to submit a story about a place that matters to
+them, with author attribution and moderation before publication. Personal memories
+and oral accounts will be labeled separately from researched historical claims.
+Travelers and residents could discover those places and stories; authors could
+also explicitly opt into the possibility of meeting visitors. Publishing a story
+will not imply consent to contact or expose private details, and any encounter
+will require mutual agreement and appropriate safety controls.
+
+The existing usage-credit model stays: AI inference and infrastructure maintenance
+have real costs. Approved browsing/reading should not consume AI credits; credits
+will not buy moderation approval or access to an author's private contact details.
+These are application usage credits, not a cryptocurrency. Content licensing,
+contributor permissions and any AI use of stories need explicit decisions; open
+source code does not automatically license every submitted story or photograph.
+
+**This direction is planned, not implemented.** The current content workflow is
+admin-curated. Community submissions, moderation tools and optional encounters
+will be separate reviewed work after the basic map/chat path. See the
+[community stories plan](docs/12-community-stories-plan.md) and
+[roadmap](docs/09-roadmap.md) for delivery order, safety gates and open decisions.
+
 ## Status
 
 The backend foundation includes the published POI catalog, nearby search,

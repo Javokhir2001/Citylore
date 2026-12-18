@@ -2,6 +2,28 @@
 
 The MVP's seams (`02-system-design.md` §8) were placed so each phase below is additive, not a rewrite. Nothing here is built before its trigger fires (YAGNI enforcement doc).
 
+## Product direction — moderated community stories
+
+Owner-approved direction, **not implemented**: let regular signed-in contributors,
+not only admins, submit meaningful personal stories about places. Moderators review
+publication and revisions; attribution and clear personal-account/history labels
+remain visible. Travelers and residents can discover approved stories. Authors may
+later opt into meeting visitors, with separate mutual consent and safety controls.
+
+Keep usage credits for metered AI/infrastructure costs. Approved browsing/reading
+remains outside AI credit charging; participation does not buy publication or access
+to private contact details. This does not introduce cryptocurrency, creator payouts,
+anonymous access or an unmoderated social feed.
+
+Deliver in order: working map/text-chat path → contributor drafts and moderation
+pilot → approved discovery/corrections → separately gated optional encounters.
+This is a focused content/community direction, not a reason to build native apps,
+payments or unrestricted messaging first. The [community stories plan](12-community-stories-plan.md)
+defines consent, moderation, content rights, privacy and later implementation
+acceptance criteria. Resolve the exact permissions, moderation capacity and safety
+rules before exposing a new user-content surface; do not treat an AI filter as
+moderation or a story submission as consent to meet.
+
 ## Phase 1 — Real users in Tashkent (weeks after submission)
 
 | Item | Trigger | How it lands |
@@ -43,6 +65,6 @@ The MVP's seams (`02-system-design.md` §8) were placed so each phase below is a
 ## Explicit non-goals (revisit only with evidence)
 
 - World coverage via scraped/Wikipedia content — curation is our *bet* on differentiation (a moat only once demonstrated: provenance, freshness, recognizable-landmark coverage, and a repeatable cost per city package); generic content is what any assistant already gives for free. The admin editor is the supply-chain tool for that bet, not proof that airports/hotels will buy it.
-- Social network features.
+- General-purpose social network features (follower graphs, unmoderated feeds and unrestricted messaging). Moderated place stories and separately gated optional author encounters are now a planned direction above, not covered by this blanket non-goal.
 - AR overlays (fun, expensive, not the job-to-be-done).
 - Kubernetes, containers, or any always-on compute. The bill stays proportional to the love.

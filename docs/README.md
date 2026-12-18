@@ -20,6 +20,7 @@
 | [07-security.md](07-security.md) | Auth layers, threat model (STRIDE), LLM-specific risks, privacy |
 | [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
 | [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
+| [12-community-stories-plan.md](12-community-stories-plan.md) | Planned open contributions, moderated personal place stories, explicit content rights, optional author encounters and retained usage credits; no community functionality implemented yet |
 | [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |
 
 Platform-capability claims in these docs were checked at design time against the official sources — chiefly the [Amplify user guide](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) (backend database/auth/RLS/Data API-RPC, integrations, quotas, backups pages), [Amplify pricing](https://aws.amazon.com/amplify/pricing/), the [S3 versioned-object deletion](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html) and [lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html) docs, and the [PostgreSQL 17 manual](https://www.postgresql.org/docs/17/). This was a documentation review, **not** deployed integration testing; the W1 spike exists to close that gap.

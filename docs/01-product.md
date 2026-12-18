@@ -20,6 +20,24 @@
 
 Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, Amir Timur Square, metro-station mosaics — visually distinctive, underserved by tour content, and we can curate it with first-hand quality).
 
+## 3.1 Planned community direction
+
+The platform should eventually accept stories from any eligible signed-in
+contributor, not only catalog admins. People can share why a place matters to them;
+moderators review submissions and revisions before publication. Clearly distinguish
+personal memories/oral accounts from researched history, preserve author attribution
+and agree on publication/AI-use permissions. Travelers and residents can discover
+approved stories; an author can later opt into a potential in-person encounter only
+with separate mutual consent and safety controls. Contact details and precise
+personal whereabouts are not public by default.
+
+This is a planned follow-up to the working map/text-chat path, **not a change to
+current grants, roles or shipped functionality**. Usage credits remain for metered
+AI and maintenance costs; approved browsing/reading remains free of AI credits.
+See [the implementation plan](12-community-stories-plan.md) for moderation, rights,
+privacy and staged acceptance gates. Anonymous access, unrestricted messaging,
+creator payouts and booking/payment workflows are not implied by this direction.
+
 ## 4. MVP scope
 
 **The golden path:** Login → see curated POIs on the map → either ask a question in chat or snap a photo → get a story (text, optionally spoken) → watch credits decrement → hit the limit → see the top-up screen (demo: button grants demo credits).
@@ -80,7 +98,7 @@ Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
 - Turn-by-turn routing, offline maps, layover itinerary planning (the agentic feature)
 - Real payments (Stripe)
 - **Anonymous (no-login) map browsing** — a real product tradeoff (lower friction, better judge access) vs. deliberate `anon` RLS policies + an anonymous-abuse plan. Deferred; judges get a public landing page + demo credentials instead (demo-access requirements)
-- Social features, reviews, user-generated POIs
+- Community story submissions and associated place proposals: outside the current MVP, but now an explicit moderated follow-up in §3.1 and `12-community-stories-plan.md`. General social-network features and unrestricted messaging remain out of scope.
 - Multi-city management UI (data model supports `cityId` from day one; UI doesn't)
 - Push notifications / geofenced "you're near a story" alerts (killer feature — but native-adjacent; roadmap)
 - AR overlays
