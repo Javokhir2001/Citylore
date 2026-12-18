@@ -240,6 +240,9 @@ conversation alongside the existing debit. A replay into a different conversatio
 raises `OPERATION_CONTEXT_MISMATCH`, even if it has the same owner. Legacy unbound
 operations are not retroactively attached. The old admission RPC remains available
 for other future workflows; it does not create a finalizable conversation binding.
+An unbound legacy operation cannot even transition to `failed` through this
+finalizer, because context validation precedes the failure branch. Its implemented
+compensation path is `refund_ai_operation`; a stale-operation sweep remains future work.
 
 `public.finalize_ai_operation(operation_id, new_status, result_msg)` is service-only
 and returns `{operation_id, status, result_message_id, replay}`. `new_status` is
@@ -279,8 +282,10 @@ Invalid finalizer input raises `INVALID_ARGUMENTS`; missing work raises
 `OPERATION_CONTEXT_MISMATCH`; inconsistent persisted result links raise
 `FINALIZATION_INTEGRITY_ERROR`; missing/foreign conversations raise
 `CONVERSATION_NOT_FOUND`; tombstoned subjects raise `ACCOUNT_DELETING` (SQLSTATE `P0001`).
-Errors roll back the statement's writes. Hosted service-role/Data API behavior is not
-established by these local PostgreSQL tests.
+The conversation-admission wrapper additionally raises `UNSUPPORTED_ACTION` for
+null or non-chat/photo actions; it inherits the original admission validation and
+credit errors. Errors roll back the statement's writes. Hosted service-role/Data
+API behavior is not established by these local PostgreSQL tests.
 
 ## Design
 
