@@ -13,7 +13,8 @@ test('map RPCs are invoker-only, bounded, authenticated and active-city publishe
       extensions.ST_GeogFromText('SRID=4326;POINT(69.24 41.3)'),'inactive')`);
     await client.query(`UPDATE public.pois SET city_id='inactive' WHERE name='Far'`);
     await client.query('SET LOCAL ROLE authenticated');
-    assert.equal((await client.query('SELECT * FROM public.map_cities()')).rows.length, 1);
+    assert.deepEqual((await client.query("SELECT id FROM public.map_cities() WHERE id IN ('test-city','inactive','inactive-city')")).rows,
+      [{ id: 'test-city' }]);
     const pois = (await client.query("SELECT * FROM public.map_pois('test-city')")).rows;
     assert.deepEqual(pois.map(p => p.name), ['Center', 'Nearby']);
     assert.equal(pois[0].longitude, 69.24);

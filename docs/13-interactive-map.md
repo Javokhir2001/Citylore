@@ -4,7 +4,8 @@
 endpoints. The browser never receives a backend token. Reads are private/no-store
 and never write session cookies. SQL RPCs are invoker-only and available only to
 `authenticated`; published POIs also require an active city, including direct
-reads and the existing nearby RPC. There is no production seed content.
+reads and the existing nearby RPC. Stockholm's six-place launch catalog is
+defined in `migrations/20261219180000_seed_stockholm_catalog.sql`.
 
 ## Browse and privacy
 
@@ -25,6 +26,30 @@ Location is optional: only **Use my location** invokes one bounded browser
 `getCurrentPosition` request. It changes the local camera, without sending,
 persisting or watching coordinates. The selected-city catalog stays unchanged.
 Denied/unavailable GPS leaves manual browse available.
+
+## Stockholm launch catalog
+
+The additive seed introduces one active city and six published places: City Hall,
+Vasa Museum, the Royal Palace, Fotografiska, Monteliusvägen and Skansen. Story
+copy is original, short visitor-facing writing grounded in official attraction
+sources; every row also links to its official source in the place detail.
+Coordinates are the reviewed OpenStreetMap objects recorded in the migration,
+attributed as **Data © OpenStreetMap contributors, ODbL 1.0** with links to the
+individual objects. Both the city and all six places must be present before
+authors can rely on the catalog; `ON CONFLICT` makes rerunning the seed harmless.
+
+| Place | Category | Factual anchor |
+| --- | --- | --- |
+| Stockholm City Hall | landmark | Waterfront civic building with official guided tours and a tower |
+| Vasa Museum | museum | Ship sank on its maiden voyage in 1628, was salvaged in 1961, and opened to public exhibition in 1962 |
+| The Royal Palace | landmark | The King’s official residence, designed in baroque style by Nicodemus Tessin |
+| Fotografiska | museum | Photography, art and culture at Stadsgårdshamnen 22 |
+| Monteliusvägen | street | Approximately 500 metres of ridge-top walking on Södermalm |
+| Skansen | museum | Artur Hazelius founded the open-air museum in 1891 |
+
+The public map additionally requires the preview's backend runtime configuration
+and a signed-in visitor. This seed does not approve map tiles, add photos,
+enable AI, or verify hosted auth/Data API/RLS behavior.
 
 ## Tile-provider approval gate
 
