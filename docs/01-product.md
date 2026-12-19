@@ -2,13 +2,14 @@
 
 ## 1. One-liner
 
-**CityLore AI is a personal AI tour guide in your pocket: open the map, point your camera, and the city tells you its stories — at your own pace, no group tour required.**
+**CityLore helps visitors experience a city's spirit through residents' stories, local knowledge and AI-assisted exploration beyond the usual tourist landmarks.** This is the product direction; the implemented scope remains documented in the root README.
 
 ## 2. Problem
 
 - Group tours are scheduled, slow, expensive, and social when you don't want them to be.
 - Solo travelers and layover tourists (3 hours between flights) have dead time they'd love to spend meaningfully but can't commit to a tour's schedule.
 - Googling "what is this building" mid-walk is slow, fragmented, and gives Wikipedia prose, not stories.
+- A landmark checklist does not necessarily help a visitor understand everyday life, local customs or why a place matters to residents. Personal stories can add factual context and practical knowledge as well as individual memories; moderation, attribution and corrections remain necessary.
 
 ## 3. Target users
 
@@ -19,6 +20,33 @@
 | **Curious local** | Lives in the city, never knew the stories | Rediscovery of their own streets |
 
 Primary launch city: **Tashkent** (TV Tower, Khast-Imam complex, Chorsu Bazaar, Amir Timur Square, metro-station mosaics — visually distinctive, underserved by tour content, and we can curate it with first-hand quality).
+
+The intended audience is worldwide, including independent travelers, curious
+residents and people contributing local knowledge. Tashkent is the first pilot,
+not a permanent limit. Millions of users and an active international contributor
+community are long-term ambitions, not current traction or a committed first-year
+scale target. Sustainability means funding moderation, maintainers and infrastructure
+as well as AI calls; proposed credits/hosted services must be validated against real
+costs and willingness to pay, without selling publication approval or contributor
+control. See `12-community-stories-plan.md` for the vision and operating-model boundaries.
+
+## 3.1 Planned community direction
+
+The platform should eventually accept stories from any eligible signed-in
+contributor, not only catalog admins. People can share why a place matters to them;
+moderators review submissions and revisions before publication. Clearly distinguish
+personal memories/oral accounts from researched history, preserve author attribution
+and agree on publication/AI-use permissions. Travelers and residents can discover
+approved stories; an author can later opt into a potential in-person encounter only
+with separate mutual consent and safety controls. Contact details and precise
+personal whereabouts are not public by default.
+
+This is a planned follow-up to the working map/text-chat path, **not a change to
+current grants, roles or shipped functionality**. Usage credits remain for metered
+AI and maintenance costs; approved browsing/reading remains free of AI credits.
+See [the implementation plan](12-community-stories-plan.md) for moderation, rights,
+privacy and staged acceptance gates. Anonymous access, unrestricted messaging,
+creator payouts and booking/payment workflows are not implied by this direction.
 
 ## 4. MVP scope
 
@@ -48,7 +76,7 @@ Both serve evaluators and visitors (demo-access requirements) with **no metered 
 3. **Profile** (`/profile`)
    - Credit balance + transaction history (ledger, not just a number — this is the commercial-potential exhibit).
    - "Get demo credits" button (demo stand-in for purchase; Stripe is roadmap).
-   - Language preference (stories are generated, so any Claude-supported language is nearly free to offer — EN/RU/UZ at launch), sign-out, delete account.
+   - Language preference, sign-out, delete account. Current profile preferences are `en`/`ru`/`uz`; planned language goals are Uzbek, English, Spanish, French and German. New languages require actual UI/content support and quality evaluation; generation support alone does not prove readiness or negligible cost.
 
 4. **Admin panel** (`/admin`, admin role only, hidden from nav)
    - POI CRUD: name, coordinates (map-click or EXIF from photo), category, story content (the curated lore), photos.
@@ -80,7 +108,7 @@ Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
 - Turn-by-turn routing, offline maps, layover itinerary planning (the agentic feature)
 - Real payments (Stripe)
 - **Anonymous (no-login) map browsing** — a real product tradeoff (lower friction, better judge access) vs. deliberate `anon` RLS policies + an anonymous-abuse plan. Deferred; judges get a public landing page + demo credentials instead (demo-access requirements)
-- Social features, reviews, user-generated POIs
+- Community story submissions and associated place proposals: outside the current MVP, but now an explicit moderated follow-up in §3.1 and `12-community-stories-plan.md`. General social-network features and unrestricted messaging remain out of scope.
 - Multi-city management UI (data model supports `cityId` from day one; UI doesn't)
 - Push notifications / geofenced "you're near a story" alerts (killer feature — but native-adjacent; roadmap)
 - AR overlays

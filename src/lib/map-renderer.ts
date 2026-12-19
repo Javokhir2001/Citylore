@@ -25,7 +25,7 @@ export async function mountMap({ container, city, pois, onSelect, onError, canva
     container, center: [city.longitude, city.latitude], zoom: city.default_zoom,
     minZoom: 0, maxZoom: 20, attributionControl: false,
     collectResourceTiming: false, renderWorldCopies: false,
-    style: { version: 8, sources: {}, layers: [{ id: 'quiet-canvas', type: 'background', paint: { 'background-color': canvasColor } }] },
+    style: { version: 8, sources: {}, layers: [{ id: 'quiet-canvas', type: 'background', paint: { 'background-color': canvasColor || 'transparent' } }] },
     transformRequest: mapResourceRequest,
   });
   const markers: MapLibre.Marker[] = [];

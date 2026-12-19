@@ -24,13 +24,14 @@ test('map renderer lazily loads CSP worker, has no external style requests and k
     Marker: class { constructor(value) { markers.push(value); } setLngLat(value) { assert.deepEqual(value, [69.24,41.3]); return this; } addTo() { return this; } remove() {} },
   };
   const selected = [];
-  const map = await feature.mountMap({ container: {}, city: { longitude: 69.24, latitude: 41.3, default_zoom: 13 },
+  const map = await feature.mountMap({ container: {}, canvasColor: '', city: { longitude: 69.24, latitude: 41.3, default_zoom: 13 },
     pois: [{ id: 'poi-1', name: '<Unsafe markup>', longitude: 69.24, latitude: 41.3 }], onSelect: id => selected.push(id), onError() {},
     loadLibrary: async () => { imported++; return library; },
     createButton: () => { const button = { setAttribute() {}, addEventListener(event, fn) { this[event] = fn; } }; buttons.push(button); return button; },
   });
   assert.equal(imported, 1);
   assert.deepEqual(options.style.sources, {});
+  assert.equal(options.style.layers[0].paint['background-color'], 'transparent', 'missing surface token must remain a valid background color');
   assert.equal(options.collectResourceTiming, false);
   assert.throws(() => options.transformRequest('https://arbitrary.example.org/tile'));
   assert.equal(markers.length, 1);

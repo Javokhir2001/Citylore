@@ -1,6 +1,8 @@
 # CityLore AI — Design Docs
 
-**CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace.
+**CityLore AI**: a personal AI guide to the city around you, in development. The repository currently provides a runnable application shell and authenticated catalog/profile flows; completing the interactive map and grounded text-chat path on Amplify is the immediate priority. See the root README for implemented versus deferred behavior.
+
+The later community direction would let residents share moderated stories, local facts and practical insights, with attribution, consent and corrections. It is roadmap work, not a current demo capability; the first pilot is Tashkent and the long-term audience is worldwide. See [the community plan](12-community-stories-plan.md).
 
 > **Status:** these documents describe the proposed architecture. The initial catalog migrations, nearby lookup and tests are implemented; the remaining features and hosted integrations are not yet verified. See the root README for the runnable scope.
 > **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).
@@ -19,8 +21,9 @@
 | [06-admin-panel.md](06-admin-panel.md) | Content-ops panel: POI editor, "remember this" photo ingestion UX, integrity rules |
 | [07-security.md](07-security.md) | Auth layers, threat model (STRIDE), LLM-specific risks, privacy |
 | [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
-| [12-interactive-map.md](12-interactive-map.md) | Implemented map canvas, published POI APIs, worker packaging and tile-provider activation boundary |
+| [13-interactive-map.md](13-interactive-map.md) | Implemented map canvas, published POI APIs, worker packaging and tile-provider activation boundary |
 | [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
+| [12-community-stories-plan.md](12-community-stories-plan.md) | Planned open contributions, moderated personal place stories, explicit content rights, optional author encounters and retained usage credits; no community functionality implemented yet |
 | [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |
 
 Platform-capability claims in these docs were checked at design time against the official sources — chiefly the [Amplify user guide](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) (backend database/auth/RLS/Data API-RPC, integrations, quotas, backups pages), [Amplify pricing](https://aws.amazon.com/amplify/pricing/), the [S3 versioned-object deletion](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html) and [lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html) docs, and the [PostgreSQL 17 manual](https://www.postgresql.org/docs/17/). This was a documentation review, **not** deployed integration testing; the W1 spike exists to close that gap.
