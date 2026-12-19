@@ -1,6 +1,6 @@
 # CityLore AI — Cost Model & Operations
 
-> **Implemented chat controls:** [12-grounded-chat.md](12-grounded-chat.md) describes the atomic `admit_chat_turn` wallet+daily-budget gate, conservative reservation retention, attempted-operation limit, runtime kill switch and owner-triggered expiry recovery. Hosted inference is disabled. The remaining operational infrastructure and dollar estimates below are not claims of deployed alarms or measured billing.
+> **Implemented chat controls:** [14-grounded-chat.md](14-grounded-chat.md) describes the atomic `admit_chat_turn` wallet+daily-budget gate, conservative reservation retention, attempted-operation limit, runtime kill switch and owner-triggered expiry recovery. Hosted inference is disabled. The remaining operational infrastructure and dollar estimates below are not claims of deployed alarms or measured billing.
 
 Rule: **no dedicated always-on application or inference infrastructure.** Backend compute sleeps when idle; storage, operational activity, and usage-based services still bill. Every traveler AI action is credit-metered; admin and global allowances cover what wallets can't (`07-security.md` §2). **All dollar figures below are estimates from published rates, not observed usage** — this file is the single canonical cost model (no other doc quotes prices), and the article's "what it costs to run" section reports *measured* numbers from our dashboard, labeled as such.
 

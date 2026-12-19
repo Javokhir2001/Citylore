@@ -1,3 +1,5 @@
+import { publicSourceUrl } from './source-url.ts';
+
 export type MapCity = { id: string; name: string; longitude: number; latitude: number; default_zoom: number };
 export type MapPoi = { id: string; city_id: string; name: string; name_local: string | null; category: string; hook: string; longitude: number; latitude: number };
 export type MapCatalog = { cities: MapCity[]; pois: MapPoi[] };
@@ -42,16 +44,8 @@ export function parseMapDetail(value: unknown): MapDetail {
     if (!source || typeof source !== 'object') continue;
     const s = source as Record<string, unknown>;
     if (typeof s.title !== 'string' || !s.title.trim() || s.title.length > 200 || typeof s.url !== 'string' || s.url.length > 2048) continue;
-    try {
-      const url = new URL(s.url);
-      // Navigation links only, never server-fetched. Reject credentials, IPs and
-      // private/special-use names, including ambiguous decimal IP spellings.
-      const host = url.hostname.toLowerCase();
-      if (url.protocol !== 'https:' || url.username || url.password || url.port ||
-          !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ||
-          /(?:^|\.)(?:localhost|local|internal|test|invalid|example|onion)$/.test(host)) continue;
-      sources.push({ title: s.title, url: url.href });
-    } catch { /* Invalid source links are omitted, not rendered. */ }
+    const url = publicSourceUrl(s.url);
+    if (url) sources.push({ title: s.title, url });
   }
   return { ...parsePoi(value), story: text(r.story, 50000), sources };
 }

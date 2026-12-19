@@ -20,7 +20,7 @@ export function MapCanvas({ city, pois, onSelect, mapHandle, onLocationStatus }:
     let instance: Awaited<ReturnType<typeof mountMap>> | undefined;
     let location: ReturnType<typeof createMapLocation> | undefined;
     setReady(false); setFailed(false);
-    const canvasColor = getComputedStyle(container.current).getPropertyValue('--surface').trim();
+    const canvasColor = getComputedStyle(container.current).getPropertyValue('--surface').trim() || 'transparent';
     void mountMap({ container: container.current, city, pois, onSelect, canvasColor, onError: () => { if (active) setFailed(true); } }).then(map => {
       if (!active) { map.remove(); return; }
       instance = map;

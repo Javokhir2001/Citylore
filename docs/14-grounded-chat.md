@@ -26,7 +26,10 @@ local tests use synthetic managed-auth/provider fixtures and real PostgreSQL.
 - `POST /api/chat`: `{conversation_id, key, question}`. Keys are 16–100 ASCII
   alphanumeric/underscore/hyphen characters. Questions are nonblank and at most
   4,000 UTF-8 bytes; the full JSON envelope is bounded at 8,192 bytes.
-- `GET /api/operations?key=<key>`: own state only, never inference.
+- `GET /api/operations?key=<key>`: own state only, never inference. This is
+  **not a read-only database operation**: checking expired work can commit an
+  idempotent compensating refund. Responses are private/no-store; do not cache,
+  prefetch, or replace this recovery path with a cacheable status read.
 
 The POST response is newline-delimited JSON with `op`, `token`, `done`,
 `recovery` or `error` events. `done` follows successful database finalization,
@@ -62,6 +65,18 @@ sweeper**: abandoned operations are compensated when their owner returns and
 checks/re-admits. If recovery remains unavailable, sending is blocked and the UI
 offers a status-only check. Partial results arriving after a refund are discarded.
 
+## Retention and deletion constraints
+
+`app.chat_turns` currently has no expiry or cleanup job. Its durable rows retain
+context/source snapshots used by saved answers; the latest-100 history window
+is a response bound, not a retention policy. A future cleanup policy must define
+snapshot/history retention explicitly before deleting these rows.
+
+The `conversations.poi_id` foreign key also constrains content deletion. Future
+account/content deletion must order or explicitly reconcile conversations,
+messages, operations and chat-turn snapshots before removing referenced POIs;
+this slice does not implement that deletion workflow or a cascade policy.
+
 ## Activation: separate authorization required
 
 Nothing in this change enables hosted inference or modifies IAM/integrations.
@@ -86,6 +101,10 @@ Before activation, separately approve the exact regional model/profile and its
 pricing/input limits, provision the least-privilege preview integration, verify
 account access and billing alarms, and run an expressly budgeted hosted smoke.
 No production role repair or cloud configuration is part of this PR.
+
+Server service-role RPC credential resolution additionally requires an explicit
+valid `AWS_REGION` for the hosting region; there is no Stockholm or other silent
+fallback. This is separate from the approved model's `BEDROCK_REGION`.
 
 The direct AWS Bedrock Runtime SDK implements the existing `StoryModel`-style
 boundary without the planned AI SDK wrapper, making retries and Converse event

@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as runtime from '../../src/server/chat/runtime.ts';
 import { modelConfiguration, bedrockStory } from '../../src/server/chat/runtime.ts';
+test('service RPC credential resolution requires an explicit valid AWS region',()=>{
+ assert.equal(typeof runtime.serviceRegion,'function','no silent service-region fallback');
+ for(const env of [{},{AWS_REGION:''},{AWS_REGION:'not-a-region'}])assert.throws(()=>runtime.serviceRegion(env),/AWS_REGION_REQUIRED/);
+ assert.equal(runtime.serviceRegion({AWS_REGION:'eu-north-1'}),'eu-north-1');
+});
 test('model has no guessed default and requires explicit enable plus pinned integration configuration',()=>{
  assert.equal(modelConfiguration({}),null);
  assert.equal(modelConfiguration({BEDROCK_MODEL_ID:'model',BEDROCK_REGION:'eu-north-1'}),null);

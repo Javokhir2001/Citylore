@@ -1,11 +1,13 @@
+import { publicSourceUrl } from '../lib/source-url.ts';
+
 export type ChatMessage = {id:string;role:'user'|'assistant';content:string;sources?:unknown};
 function sources(value:unknown):{url:string;title:string}[]{
   if(!Array.isArray(value))return [];
   return value.slice(0,10).flatMap(source=>{
     if(!source||typeof source!=='object'||typeof source.url!=='string'||source.url.length>2048)return [];
-    try{const url=new URL(source.url);if(url.protocol!=='https:'||url.username||url.password)return [];
-      return [{url:url.href,title:typeof source.title==='string'?source.title.slice(0,160):url.hostname}];
-    }catch{return [];}
+    const url=publicSourceUrl(source.url);
+    if(!url)return [];
+    return [{url,title:typeof source.title==='string'?source.title.slice(0,160):new URL(url).hostname}];
   });
 }
 export function ChatView({title,messages,partial,state}:{title:string;messages:ChatMessage[];partial:string;state:string}){

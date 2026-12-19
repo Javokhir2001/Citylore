@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const root = new URL('../../artifacts/component-tests/map-integration/', import.meta.url);
 await mkdir(root, { recursive: true });
 await writeFile(new URL('package.json', root), '{"type":"commonjs"}');
-const sources = ['lib/hooks/use-account.tsx', 'lib/hooks/use-map.tsx', 'lib/map-store.ts', 'lib/map-contract.ts', 'components/map-explorer.tsx', 'components/map-explorer-view.tsx'];
+const sources = ['lib/hooks/use-account.tsx', 'lib/hooks/use-map.tsx', 'lib/map-store.ts', 'lib/map-contract.ts', 'lib/source-url.ts', 'components/map-explorer.tsx', 'components/map-explorer-view.tsx'];
 let MapExplorer, AccountContext;
 try {
   for (const name of sources) {

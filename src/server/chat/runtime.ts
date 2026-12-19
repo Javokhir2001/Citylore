@@ -10,6 +10,11 @@ export function modelConfiguration(env:Record<string,string|undefined>=process.e
   if(env.CITYLORE_AI_ENABLED!=='true'||!region||!model||!/^[-a-z]+-\d+$/.test(region)||!/^[-A-Za-z0-9.:]{1,200}$/.test(model))return null;
   return {region,model};
 }
+export function serviceRegion(env:Record<string,string|undefined>=process.env):string {
+  const region=env.AWS_REGION;
+  if(!region||!/^[-a-z]+-\d+$/.test(region))throw Error('AWS_REGION_REQUIRED');
+  return region;
+}
 function client(region:string){return new BedrockRuntimeClient({region,maxAttempts:1});}
 export function serverRpc(config:BackendConfig|null):Rpc {
   // Lazily resolve the SDK's standard ambient credential chain. Nothing calls AWS
@@ -18,7 +23,7 @@ export function serverRpc(config:BackendConfig|null):Rpc {
   return async(name,args)=>{
     if(!config)throw Error('NOT_CONFIGURED');
     if(!admin){
-      const credentials=client(process.env.AWS_REGION??'eu-north-1').config.credentials;
+      const credentials=client(serviceRegion()).config.credentials;
       admin=createClient(config.url,{awsCredentialsProvider:()=>credentials(),global:{fetch:backendFetch},db:{timeout:8000,retry:false}});
     }
     const answer=await admin.rpc(name,args);

@@ -1,6 +1,9 @@
 # CityLore AI
 
-A personal AI tour guide: discover nearby landmarks and explore their stories.
+A personal AI guide to the city around you, in development: discover places and
+explore their stories. The current application provides the shell, sign-in and
+authenticated catalog/profile flows; live map tiles and AI storytelling are not
+complete. The runnable Amplify tour-guide path is the immediate delivery priority.
 
 ## Status
 
@@ -13,11 +16,11 @@ and email-OTP sign-in screens. When a backend is configured, same-origin server
 routes validate managed sessions, bootstrap the signed-in user's profile and read
 their ledger and the published catalog through a user JWT. Without configuration,
 the application stays an explicitly disconnected preview; it never substitutes
-fake users, balances or places. The [interactive map slice](docs/12-interactive-map.md)
+fake users, balances or places. The [interactive map slice](docs/13-interactive-map.md)
 adds authenticated city/POI browsing, interactive pan/zoom and selectable markers,
 curated place details and chat deep links. Basemap tiles remain disabled pending
 provider approval; browser/WebGL and hosted integration acceptance remain open.
-The [grounded chat slice](docs/12-grounded-chat.md) adds POI-bound conversations,
+The [grounded chat slice](docs/14-grounded-chat.md) adds POI-bound conversations,
 durable streaming-result recovery, atomic credits and provider-budget admission.
 Hosted inference stays disabled pending explicit model/integration/spend approval;
 local provider fixtures are not live AI evidence.
@@ -208,7 +211,7 @@ Matching replays never charge again; changed actions or fingerprints are rejecte
 The future calling route must authenticate the session, authorize all referenced
 inputs, and compute the fingerprint from resolved immutable inputs before calling.
 This legacy database helper does not establish caller identity or bound provider
-spend by itself. The [chat route](docs/12-grounded-chat.md) uses the newer atomic
+spend by itself. The [chat route](docs/14-grounded-chat.md) uses the newer atomic
 `admit_chat_turn` wrapper, which includes provider-budget reservation, attempted-
 operation limiting and the runtime kill switch. Do not call this bare helper
 as a substitute for the complete chat admission path.
@@ -303,10 +306,25 @@ API behavior is not established by these local PostgreSQL tests.
 
 ## Grounded chat
 
-See [the implemented chat contract](docs/12-grounded-chat.md) for API shapes,
+See [the implemented chat contract](docs/14-grounded-chat.md) for API shapes,
 stream/recovery behavior, bounded history, spend controls and separate activation
 gates. The feature is tested locally with real PostgreSQL and synthetic providers;
 no real Bedrock invocation or hosted end-to-end verification is claimed.
+
+## Later roadmap: moderated community stories
+
+After the working map/text-chat flow, CityLore may grow into a moderated platform
+for residents' personal stories, local facts and practical insights, with explicit
+attribution, correction and publication/AI-use permissions. Optional author
+encounters require separate mutual consent and safety gates; credits never buy
+approval or private contact details. Approved reading stays outside AI charging.
+
+This is future work, not part of the current demo or implemented scope. Worldwide
+coverage, additional languages, long-term scale and a sustainable operating model
+remain goals to validate. The detailed [community stories plan](docs/12-community-stories-plan.md),
+[vision and sustainability plan](docs/12-community-stories-plan.md#vision-leadership-and-sustainability)
+and [roadmap](docs/09-roadmap.md) preserve that direction without displacing the
+runnable Amplify tour-guide work.
 
 ## Design
 
