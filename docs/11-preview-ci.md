@@ -137,6 +137,62 @@ both changes, never the intermediate script-only revision. Re-running an older f
 script and cannot pick up this fix. No workflow edit is included with the script
 refactor when the owner chooses to maintain that file themselves.
 
+## Hosted runtime wiring (authorized administrator only)
+
+GitHub repository secrets configure the deployment job only. They do not become
+runtime variables inside the Next.js application. Keep application runtime
+configuration out of the pull-request workflow and do not broaden the preview
+OIDC role to manage it.
+
+From a separately authorized AWS administrator session with the intended account
+and region already verified, run the read-only check:
+
+```bash
+AWS_REGION=eu-north-1 AMPLIFY_APP_NAME=citylore-ai-stockholm \
+  ./scripts/ci/configure-preview-runtime.sh
+```
+
+The script reads the preview environment URL from Amplify, requires the exact
+preview URL `https://preview-m4cm--citylore-ai-stockholm.amplify.app`, and
+verifies that `backend info` reports the active deployment's backend URL and
+publishable key. It checks the key only in memory by length and the endpoint by
+suffix; it does not print, persist, or write the key. It never sets
+`AMPLIFY_BACKEND_URL` or `AMPLIFY_BACKEND_PUBLISHABLE_KEY`; Amplify supplies
+those on deployment for an attached backend. After reviewing the check output,
+apply the non-secret runtime value:
+
+```bash
+AWS_REGION=eu-north-1 AMPLIFY_APP_NAME=citylore-ai-stockholm \
+  ./scripts/ci/configure-preview-runtime.sh --apply
+```
+
+That command sets only `CITYLORE_APP_ORIGIN` to the verified Amplify preview
+origin for the `preview` environment. The command's `AWS_REGION` input remains
+a target guard and AWS CLI region; it is not written to the app. Amplify
+reserves that variable name. Hosted availability of `AWS_REGION` is a deployment
+smoke-test dependency, not something this script proves. `serviceRegion()` reads
+it for service-role RPC credential resolution; it does not enable Bedrock or
+select a model. The variable takes effect on the next
+deployment, so redeploy the latest approved `main` revision through the existing
+protected pipeline. Do not rerun an old revision to activate it.
+
+AWS documents [environment-variable names and limits](https://docs.aws.amazon.com/amplify/latest/userguide/environment-variables.html)
+and [service-role signing](https://docs.aws.amazon.com/amplify/latest/userguide/backend-keys.html).
+
+After deployment, run the read-only HTTP smoke:
+
+```bash
+node scripts/ci/smoke-preview.mjs \
+  https://preview-m4cm--citylore-ai-stockholm.amplify.app
+```
+
+The smoke requires configured map/chat/profile/sign-in server states and expects
+`401 UNAUTHENTICATED` from unauthenticated same-origin session and map APIs.
+It does not create an account or prove managed auth/Data API/RLS behavior. With
+a real preview session, separately verify cookie attributes, email OTP, password
+endpoint refusal, JWT identity, catalog reads and cross-user RLS. These runtime
+checks do not approve a basemap provider or activate live AI inference.
+
 ## Enable only after review and bootstrap
 
 In repository **Settings → Environments → preview → Environment secrets**, set:
