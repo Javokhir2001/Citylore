@@ -86,6 +86,7 @@ test('each production document gets an unpredictable nonce and strict CSP', asyn
       'default-src': ["'self'"],
       'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"],
       'style-src': ["'self'", `'nonce-${nonce}'`],
+      'worker-src': ["'self'"],
       'connect-src': ["'self'"],
       'img-src': ["'self'"],
       'font-src': ["'self'"],

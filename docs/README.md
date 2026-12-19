@@ -19,6 +19,7 @@
 | [06-admin-panel.md](06-admin-panel.md) | Content-ops panel: POI editor, "remember this" photo ingestion UX, integrity rules |
 | [07-security.md](07-security.md) | Auth layers, threat model (STRIDE), LLM-specific risks, privacy |
 | [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
+| [12-interactive-map.md](12-interactive-map.md) | Implemented map canvas, published POI APIs, worker packaging and tile-provider activation boundary |
 | [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
 | [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |
 

@@ -14,9 +14,12 @@ test('catalog migrates without touching platform-owned PostGIS tables in public'
     await admin.query('BEGIN');
     assert.equal((await admin.query("SELECT to_regclass('public.cities') IS NULL AS clean")).rows[0].clean, true);
     assert.equal((await admin.query("SELECT count(*)::int AS n FROM pg_extension WHERE extname IN ('postgis','vector')")).rows[0].n, 0);
-    assert.equal((await admin.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname IN ('catalog_migration_fixture','anon','authenticated','service_role')")).rows[0].n, 0);
     for (const role of ['catalog_migration_fixture','anon','authenticated','service_role']) {
-      await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+      // Roles are cluster-wide: another isolated test database can legitimately
+      // have created them. Verify their security properties, not their absence.
+      const existing=await admin.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=$1',[role]);
+      if(existing.rowCount)assert.deepEqual(existing.rows[0],{rolsuper:false,rolbypassrls:false});
+      else await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
     }
     await admin.query('CREATE SCHEMA IF NOT EXISTS extensions');
     await admin.query('GRANT USAGE ON SCHEMA extensions TO catalog_migration_fixture,anon,authenticated,service_role');

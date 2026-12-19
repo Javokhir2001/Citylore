@@ -43,6 +43,7 @@ export function createDocumentPolicy(isDevelopment: boolean, isHttps = true) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
+    "worker-src 'self'",
     "connect-src 'self'",
     "img-src 'self'",
     "font-src 'self'",

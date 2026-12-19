@@ -1,4 +1,4 @@
-import { CatalogPanel } from '../../components/catalog-panel';
+import { MapExplorer } from '../../components/map-explorer';
 import { backendConfig } from '../../server/backend/config';
 import { ConnectionState } from '../../components/connection-state';
 import { PageHeading } from '../../components/page-heading';
@@ -14,7 +14,7 @@ export default function MapPage() {
         description="Nearby places, their stories, and a reason to take the long way home."
       />
       {backendConfig() ? (
-        <CatalogPanel />
+        <MapExplorer />
       ) : (
         <ConnectionState title="Map connection pending">
           No map tiles, locations or POIs are loaded in this preview. The live map will

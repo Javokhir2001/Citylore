@@ -12,8 +12,8 @@
     "test:db": "node --test --test-concurrency=1 tests/db/*.test.mjs",
     "test:migrations": "node scripts/testing/committed-smoke.mjs",
     "test": "sh scripts/testing/run.sh",
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-map-worker.mjs && next dev",
+    "build": "node scripts/copy-map-worker.mjs && next build",
     "build:amplify": "adapter-nextjs",
     "start": "next start",
     "test:web": "node --test tests/web/*.test.mjs",
@@ -34,6 +34,8 @@
     "@aws-amplifygen3/backend-client-js": "1.0.0",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "maplibre-gl": "6.22.0",
+    "@aws-sdk/client-bedrock-runtime": "3.1194.0"
   }
 }
