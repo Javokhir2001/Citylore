@@ -1,6 +1,9 @@
 # CityLore AI
 
-A personal AI tour guide: discover nearby landmarks and explore their stories.
+A personal AI guide to the city around you, in development: discover places and
+explore their stories. The current application provides the shell, sign-in and
+authenticated catalog/profile flows; live map tiles and AI storytelling are not
+complete. The runnable Amplify tour-guide path is the immediate delivery priority.
 
 ## Status
 
@@ -293,6 +296,21 @@ The conversation-admission wrapper additionally raises `UNSUPPORTED_ACTION` for
 null or non-chat/photo actions; it inherits the original admission validation and
 credit errors. Errors roll back the statement's writes. Hosted service-role/Data
 API behavior is not established by these local PostgreSQL tests.
+
+## Later roadmap: moderated community stories
+
+After the working map/text-chat flow, CityLore may grow into a moderated platform
+for residents' personal stories, local facts and practical insights, with explicit
+attribution, correction and publication/AI-use permissions. Optional author
+encounters require separate mutual consent and safety gates; credits never buy
+approval or private contact details. Approved reading stays outside AI charging.
+
+This is future work, not part of the current demo or implemented scope. Worldwide
+coverage, additional languages, long-term scale and a sustainable operating model
+remain goals to validate. The detailed [community stories plan](docs/12-community-stories-plan.md),
+[vision and sustainability plan](docs/12-community-stories-plan.md#vision-leadership-and-sustainability)
+and [roadmap](docs/09-roadmap.md) preserve that direction without displacing the
+runnable Amplify tour-guide work.
 
 ## Design
 
