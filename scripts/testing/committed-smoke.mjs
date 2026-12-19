@@ -5,6 +5,8 @@ import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { testDatabase } from './database.mjs';
 import { bootstrapCommitChecks } from '../../tests/helpers/bootstrap-races.mjs';
 import { admissionCommitChecks } from '../../tests/helpers/admission-races.mjs';
+import { refundCommitChecks } from '../../tests/helpers/refund-races.mjs';
+import { finalizationCommitChecks } from '../../tests/helpers/finalization-races.mjs';
 
 const roles = ['anon', 'authenticated', 'service_role'];
 const admin = testDatabase();
@@ -17,7 +19,7 @@ try {
   await admin.connect();
   assert.equal((await admin.query("SELECT pg_try_advisory_lock(hashtext('citylore_committed_smoke')) AS locked")).rows[0].locked, true,
     'another committed smoke is running');
-  for (const table of ['cities', 'pois', 'poi_photos', 'profiles', 'credit_entries']) {
+  for (const table of ['cities', 'pois', 'poi_photos', 'profiles', 'credit_entries', 'conversations', 'messages']) {
     assert.equal((await admin.query('SELECT to_regclass($1) IS NULL AS pristine', ['public.' + table])).rows[0].pristine,
       true, 'refusing to overwrite an existing application table');
   }
@@ -26,6 +28,9 @@ try {
   assert.equal((await admin.query("SELECT to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.ensure_profile()') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.begin_ai_operation(text,text,text,text)') IS NULL AS pristine")).rows[0].pristine, true);
+  assert.equal((await admin.query("SELECT to_regprocedure('public.refund_ai_operation(uuid)') IS NULL AS pristine")).rows[0].pristine, true);
+  assert.equal((await admin.query("SELECT to_regprocedure('public.finalize_ai_operation(uuid,text,jsonb)') IS NULL AS pristine")).rows[0].pristine,true);
+  assert.equal((await admin.query("SELECT to_regprocedure('public.begin_ai_conversation_operation(text,text,text,text,uuid)') IS NULL AS pristine")).rows[0].pristine,true);
   assert.equal((await admin.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [roles])).rowCount, 0,
     'this smoke requires its synthetic platform roles to be absent');
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
@@ -68,22 +73,30 @@ try {
   }
   const bootstrap = await bootstrapCommitChecks(admin);
   const admission = await admissionCommitChecks(admin);
+  const refunds = await refundCommitChecks(admin);
+  const finalization = await finalizationCommitChecks(admin);
   const namespaces = await admin.query(`SELECT e.extname,n.nspname FROM pg_extension e
     JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname IN ('postgis','vector') ORDER BY e.extname`);
   assert.deepEqual(namespaces.rows, [{extname:'postgis',nspname:'extensions'},{extname:'vector',nspname:'extensions'}]);
   evidence = { committedMigrationSmoke: 'passed', appliedInSeparateTransactions: names,
-    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission };
+    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission, refunds, finalization };
 } finally {
   try {
     if (cleanupAllowed) {
       await admin.query('BEGIN');
       try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
+        await admin.query('DROP FUNCTION IF EXISTS public.finalize_ai_operation(uuid,text,jsonb)');
+        await admin.query('DROP FUNCTION IF EXISTS public.begin_ai_conversation_operation(text,text,text,text,uuid)');
+        await admin.query('DROP FUNCTION IF EXISTS public.refund_ai_operation(uuid)');
         await admin.query('DROP FUNCTION IF EXISTS public.begin_ai_operation(text,text,text,text)');
         await admin.query('DROP FUNCTION IF EXISTS public.ensure_profile()');
         await admin.query('DROP FUNCTION IF EXISTS public.nearby_pois(double precision,double precision,integer,integer)');
         await admin.query('DROP TABLE IF EXISTS public.credit_entries');
+        await admin.query('ALTER TABLE IF EXISTS app.ai_operations DROP CONSTRAINT IF EXISTS ai_operations_result_message_id_fkey');
+        await admin.query('DROP TABLE IF EXISTS public.messages');
         await admin.query('DROP TABLE IF EXISTS app.ai_operations');
+        await admin.query('DROP TABLE IF EXISTS public.conversations');
         await admin.query('DROP TABLE IF EXISTS public.profiles');
         await admin.query('DROP TABLE IF EXISTS app.deleted_subjects');
         await admin.query('DROP TABLE IF EXISTS app.action_prices');
@@ -109,8 +122,12 @@ try {
           AND to_regclass('public.profiles') IS NULL AND to_regclass('public.credit_entries') IS NULL
           AND to_regclass('public.cities') IS NULL AND to_regclass('public.pois') IS NULL
           AND to_regclass('public.poi_photos') IS NULL
+          AND to_regclass('public.messages') IS NULL AND to_regclass('public.conversations') IS NULL
           AND to_regprocedure('public.ensure_profile()') IS NULL
           AND to_regprocedure('public.begin_ai_operation(text,text,text,text)') IS NULL
+          AND to_regprocedure('public.refund_ai_operation(uuid)') IS NULL
+          AND to_regprocedure('public.finalize_ai_operation(uuid,text,jsonb)') IS NULL
+          AND to_regprocedure('public.begin_ai_conversation_operation(text,text,text,text,uuid)') IS NULL
           AND to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS clean`);
         assert.equal(clean.rows[0].clean,true,'test fixture cleanup readback failed');
         assert.equal((await admin.query('SELECT count(*)::integer AS count FROM pg_roles WHERE rolname=ANY($1)',[createdRoles])).rows[0].count,0);
