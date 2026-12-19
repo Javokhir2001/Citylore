@@ -1,0 +1,30 @@
+/* Library overrides only: Quiet tokens and 44px accessible map controls. */
+.citylore-map .maplibregl-ctrl-group {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.citylore-map .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+/* Do not require data: image allowances for the library's zoom icons. */
+.citylore-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
+.citylore-map .maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+  background-image: none;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 44px;
+}
+.citylore-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before {
+  content: '+';
+}
+.citylore-map .maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before {
+  content: '−';
+}
+.citylore-map .maplibregl-canvas:focus-visible,
+.citylore-map button:focus-visible,
+#map-place-list:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}

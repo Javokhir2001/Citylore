@@ -1,0 +1,60 @@
+import type { ReactNode } from 'react';
+import type { MapState } from '../lib/map-store';
+const button = 'inline-flex min-h-11 items-center justify-center rounded-sm border border-rule px-4 py-2 text-sm font-medium disabled:opacity-60';
+type Props = {
+  state: MapState; map: ReactNode; locationStatus: 'idle' | 'loading' | 'ready' | 'error';
+  onCity: (id: string) => void; onSelect: (id: string) => void; onRetry: () => void; onLocate: () => void;
+};
+export function MapExplorerView({ state, map, locationStatus, onCity, onSelect, onRetry, onLocate }: Props) {
+  if (state.status === 'signed-out') return <div className="space-y-4"><p>Sign in to browse published places.</p><a className={button} href="/login">Sign in</a></div>;
+  if (state.status === 'idle' || state.status === 'loading') return <p role="status" className="text-muted">Loading published places…</p>;
+  if (state.status === 'error') return <div className="space-y-4"><p role="status">Places could not be loaded. Please try again.</p><button className={button} onClick={onRetry}>Retry places</button></div>;
+  const { catalog, detail } = state;
+  if (!catalog?.cities.length) return <div className="space-y-4"><p>No published cities are available yet.</p><button className={button} onClick={onRetry}>Refresh places</button></div>;
+  return <section aria-label="Explore published places" className="space-y-6 text-ink">
+    <div className="flex flex-wrap items-end gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
+        <label htmlFor="map-city" className="text-sm font-medium">Browse a city</label>
+        <select id="map-city" className="min-h-11 max-w-full rounded-sm border border-rule bg-paper px-3 text-sm" value={state.city ?? ''} onChange={event => onCity(event.target.value)}>
+          {catalog.cities.map(city => <option key={city.id} value={city.id}>{city.name}</option>)}
+        </select>
+      </div>
+      <button className={button} onClick={onLocate} disabled={locationStatus === 'loading'}>Use my location</button>
+    </div>
+    <p className="text-sm leading-relaxed text-muted">Map tiles are disabled until an approved provider is configured. You can pan, zoom and select published markers, or browse the same places in the list. Location is optional and stays in this page; it is not sent to the catalog.</p>
+    {locationStatus === 'loading' && <p role="status" className="text-sm text-muted">Finding your location…</p>}
+    {locationStatus === 'ready' && <p role="status" className="text-sm text-muted">Map centered on your location. Published places remain in the selected city.</p>}
+    {locationStatus === 'error' && <p role="status" className="text-sm text-muted">Your location is unavailable. Browse a city instead.</p>}
+    {map}
+    <div className="grid gap-8 min-[900px]:grid-cols-2">
+      <section id="map-place-list" tabIndex={-1} aria-label="Published places list" className="min-w-0 space-y-3">
+        <h2 className="text-xl font-medium">Published places</h2>
+        {!catalog.pois.length ? <p className="text-muted">No published places in this city yet.</p> : <>
+          <p className="text-sm text-muted">Showing up to 100 places in this city.</p>
+          <ol className="divide-y divide-rule border-y border-rule">
+            {catalog.pois.map((poi, index) => <li key={poi.id} className="py-2">
+              <button type="button" aria-pressed={state.selected === poi.id} onClick={() => onSelect(poi.id)} className="min-h-11 w-full space-y-1 rounded-sm p-3 text-left aria-pressed:bg-surface aria-pressed:font-semibold">
+                <span className="block break-words">{index + 1}. {poi.name}</span>
+                {poi.name_local && <span className="block break-words text-sm text-muted">{poi.name_local}</span>}
+                <span className="block break-words text-sm font-normal text-muted">{poi.hook}</span>
+              </button>
+            </li>)}
+          </ol>
+        </>}
+      </section>
+      <section aria-label="Selected place" aria-live="polite" className="min-w-0 space-y-4">
+        {state.detailStatus === 'idle' && <p className="text-muted">Select a marker or place to read its curated story.</p>}
+        {state.detailStatus === 'loading' && <p role="status" className="text-muted">Loading this place…</p>}
+        {state.detailStatus === 'error' && <><p role="status">This place could not be loaded. It may no longer be published.</p><button className={button} onClick={() => state.selected && onSelect(state.selected)}>Retry place</button></>}
+        {detail && <>
+          <p className="text-xs uppercase tracking-wider text-muted">{detail.category}</p>
+          <h2 className="break-words text-2xl font-medium">{detail.name}</h2>
+          <p className="break-words text-muted">{detail.hook}</p>
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{detail.story}</p>
+          {detail.sources.length > 0 && <div className="space-y-2"><h3 className="font-medium">Sources</h3><ul className="space-y-1">{detail.sources.map((source, index) => <li key={index}><a href={source.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center break-all text-sm underline underline-offset-4">{source.title}</a></li>)}</ul></div>}
+          <a className="inline-flex min-h-[54px] items-center rounded-sm bg-ink px-5 text-sm font-medium text-paper" href={`/chat?poi=${detail.id}`}>Ask about this place</a>
+        </>}
+      </section>
+    </div>
+  </section>;
+}

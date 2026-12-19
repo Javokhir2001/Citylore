@@ -31,8 +31,13 @@ try {
   assert.equal((await admin.query("SELECT to_regprocedure('public.refund_ai_operation(uuid)') IS NULL AS pristine")).rows[0].pristine, true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.finalize_ai_operation(uuid,text,jsonb)') IS NULL AS pristine")).rows[0].pristine,true);
   assert.equal((await admin.query("SELECT to_regprocedure('public.begin_ai_conversation_operation(text,text,text,text,uuid)') IS NULL AS pristine")).rows[0].pristine,true);
-  assert.equal((await admin.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [roles])).rowCount, 0,
-    'this smoke requires its synthetic platform roles to be absent');
+  for(const role of roles){
+    const existing=await admin.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=$1',[role]);
+    if(existing.rowCount)assert.deepEqual(existing.rows[0],{rolsuper:false,rolbypassrls:false});
+  }
+  for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)']){
+    assert.equal((await admin.query('SELECT to_regprocedure($1) IS NULL AS pristine',['public.'+signature])).rows[0].pristine,true);
+  }
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
   cleanupAllowed = true;
   if (!(await admin.query("SELECT to_regnamespace('extensions') IS NOT NULL AS present")).rows[0].present) {
@@ -42,8 +47,10 @@ try {
     await admin.query('GRANT USAGE ON SCHEMA extensions TO PUBLIC');
   }
   for (const role of roles) {
-    await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-    createdRoles.push(role);
+    if(!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount){
+      await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+      createdRoles.push(role);
+    }
   }
   await admin.query(await readFile(new URL('../../tests/fixtures/auth.sql', import.meta.url), 'utf8'));
   const directory = new URL('../../migrations/', import.meta.url);
@@ -86,6 +93,9 @@ try {
       await admin.query('BEGIN');
       try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
+        for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)']){
+          await admin.query('DROP FUNCTION IF EXISTS public.'+signature);
+        }
         await admin.query('DROP FUNCTION IF EXISTS public.finalize_ai_operation(uuid,text,jsonb)');
         await admin.query('DROP FUNCTION IF EXISTS public.begin_ai_conversation_operation(text,text,text,text,uuid)');
         await admin.query('DROP FUNCTION IF EXISTS public.refund_ai_operation(uuid)');
@@ -130,6 +140,9 @@ try {
           AND to_regprocedure('public.begin_ai_conversation_operation(text,text,text,text,uuid)') IS NULL
           AND to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS clean`);
         assert.equal(clean.rows[0].clean,true,'test fixture cleanup readback failed');
+        for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)']){
+          assert.equal((await admin.query('SELECT to_regprocedure($1) IS NULL AS clean',['public.'+signature])).rows[0].clean,true);
+        }
         assert.equal((await admin.query('SELECT count(*)::integer AS count FROM pg_roles WHERE rolname=ANY($1)',[createdRoles])).rows[0].count,0);
         const remainingExtensions=(await admin.query('SELECT extname FROM pg_extension')).rows.map((row)=>row.extname).sort();
         assert.deepEqual(remainingExtensions,[...originalExtensions].sort());

@@ -16,8 +16,10 @@ and email-OTP sign-in screens. When a backend is configured, same-origin server
 routes validate managed sessions, bootstrap the signed-in user's profile and read
 their ledger and the published catalog through a user JWT. Without configuration,
 the application stays an explicitly disconnected preview; it never substitutes
-fake users, balances or places. Live map tiles, AI storytelling, deployment and
-verification against a hosted Amplify backend remain in development.
+fake users, balances or places. The [interactive map slice](docs/13-interactive-map.md)
+adds authenticated city/POI browsing, interactive pan/zoom and selectable markers,
+curated place details and chat deep links. Basemap tiles remain disabled pending
+provider approval; browser/WebGL and hosted integration acceptance remain open.
 Catalog reads require authentication; anonymous browsing remains out of scope.
 
 The shell uses Tailwind utilities for layout, typography, responsive behavior and
