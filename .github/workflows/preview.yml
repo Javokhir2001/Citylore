@@ -102,7 +102,7 @@ jobs:
       - name: Assume the preview-only role using short-lived OIDC credentials
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          aws-region: us-east-2
+          aws-region: ${{ secrets.AWS_REGION }}
           role-to-assume: ${{ secrets.AMPLIFY_PREVIEW_ROLE_ARN }}
           role-session-name: citylore-preview-${{ github.run_id }}
           role-duration-seconds: 3600
