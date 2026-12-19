@@ -2,7 +2,7 @@
 
 **CityLore AI**: a personal AI tour guide — map, camera, and chat that tell you the story of the city around you, at your own pace.
 
-> **Status:** these documents describe the proposed architecture. The initial catalog migrations, nearby lookup and tests are implemented; the remaining features and hosted integrations are not yet verified. See the root README for the runnable scope.
+> **Status:** most documents below describe the target architecture. Catalog/auth/credit foundations and the grounded text-chat slice are implemented locally; live model access and hosted end-to-end chat remain unverified and disabled. [The chat implementation contract](12-grounded-chat.md) records current API, recovery and activation differences. See the root README for runnable scope.
 > **Verified:** platform capabilities against current AWS Gen 3 docs (managed Postgres with pgvector/PostGIS, Better Auth, Data API/RLS, Bedrock & S3 integrations, free-plan limits).
 > **Unverified assumptions, each with an owned task:** recognition accuracy (holdout evaluation, W2 — `04` §3.4), hosted auth/session behavior (W1), Polly permissions path (W1 spike), all cost figures (estimates until measured — `08`).
 > **Known limitations:** no payments (demo top-up only), one city, bearing-not-navigation, login required for AI features. This block is updated as items move to *verified*; a separate application README (quickstart, live URL, license, demo access) ships with the submission.
@@ -20,6 +20,7 @@
 | [07-security.md](07-security.md) | Auth layers, threat model (STRIDE), LLM-specific risks, privacy |
 | [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
 | [12-interactive-map.md](12-interactive-map.md) | Implemented map canvas, published POI APIs, worker packaging and tile-provider activation boundary |
+| [12-grounded-chat.md](12-grounded-chat.md) | Implemented text-chat API, durable recovery, budget/credit gates and disabled-by-default activation |
 | [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
 | [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |
 

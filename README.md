@@ -17,6 +17,10 @@ fake users, balances or places. The [interactive map slice](docs/12-interactive-
 adds authenticated city/POI browsing, interactive pan/zoom and selectable markers,
 curated place details and chat deep links. Basemap tiles remain disabled pending
 provider approval; browser/WebGL and hosted integration acceptance remain open.
+The [grounded chat slice](docs/12-grounded-chat.md) adds POI-bound conversations,
+durable streaming-result recovery, atomic credits and provider-budget admission.
+Hosted inference stays disabled pending explicit model/integration/spend approval;
+local provider fixtures are not live AI evidence.
 Catalog reads require authentication; anonymous browsing remains out of scope.
 
 The shell uses Tailwind utilities for layout, typography, responsive behavior and
@@ -203,12 +207,11 @@ Matching replays never charge again; changed actions or fingerprints are rejecte
 
 The future calling route must authenticate the session, authorize all referenced
 inputs, and compute the fingerprint from resolved immutable inputs before calling.
-This database helper does not establish caller identity by itself. Provider
-execution, stale-operation recovery, and the public
-operation-status endpoint are not implemented by this slice. Provider-budget
-reservation (`app.reserve_provider_units`, [cost controls §3](docs/08-cost-ops.md#3-cost-controls-priority-order))
-is also not implemented: the future route must reserve units before provider calls;
-credit admission alone does not bound provider spend.
+This legacy database helper does not establish caller identity or bound provider
+spend by itself. The [chat route](docs/12-grounded-chat.md) uses the newer atomic
+`admit_chat_turn` wrapper, which includes provider-budget reservation, attempted-
+operation limiting and the runtime kill switch. Do not call this bare helper
+as a substitute for the complete chat admission path.
 
 ## Server-only refunds
 
@@ -251,7 +254,9 @@ operations are not retroactively attached. The old admission RPC remains availab
 for other future workflows; it does not create a finalizable conversation binding.
 An unbound legacy operation cannot even transition to `failed` through this
 finalizer, because context validation precedes the failure branch. Its implemented
-compensation path is `refund_ai_operation`; a stale-operation sweep remains future work.
+compensation path is `refund_ai_operation`. The chat route additionally expires
+its own pending operations during owner recovery/admission; a background sweep
+for abandoned or legacy operations remains future work.
 
 `public.finalize_ai_operation(operation_id, new_status, result_msg)` is service-only
 and returns `{operation_id, status, result_message_id, replay}`. `new_status` is
@@ -295,6 +300,13 @@ The conversation-admission wrapper additionally raises `UNSUPPORTED_ACTION` for
 null or non-chat/photo actions; it inherits the original admission validation and
 credit errors. Errors roll back the statement's writes. Hosted service-role/Data
 API behavior is not established by these local PostgreSQL tests.
+
+## Grounded chat
+
+See [the implemented chat contract](docs/12-grounded-chat.md) for API shapes,
+stream/recovery behavior, bounded history, spend controls and separate activation
+gates. The feature is tested locally with real PostgreSQL and synthetic providers;
+no real Bedrock invocation or hosted end-to-end verification is claimed.
 
 ## Design
 

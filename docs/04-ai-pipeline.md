@@ -1,5 +1,7 @@
 # CityLore AI — AI Pipeline (LLD)
 
+> **Text-chat implementation:** [12-grounded-chat.md](12-grounded-chat.md) is the current implemented contract. It uses the direct Bedrock Runtime SDK, NDJSON events, query-parameter operation/history endpoints, atomic admission+budget reservation and owner-triggered expiry recovery. The pipeline below otherwise remains target design; no live model pin or hosted provider verification is claimed.
+
 Four capabilities: **chat**, **photo recognition**, **grounding (RAG-lite)**, **voice**. All model calls run in route handlers behind the durable-operation gate (`03-data-model.md` §2); the browser never holds AWS credentials.
 
 > **Status:** recognition quality is a **hypothesis until measured** (§3.4). Thresholds below are provisional starting points, not calibrated values. The canonical cost model lives in `08-cost-ops.md`; where this file quotes a provider list rate (e.g., Polly's), it is a sourced rate repeated deliberately, not a second cost model.
