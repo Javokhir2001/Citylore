@@ -19,6 +19,7 @@ env:
   AWS_AMPLIFY_TELEMETRY: '0'
   AWS_PAGER: ''
 
+
 jobs:
   validate:
     if: >-
@@ -73,6 +74,8 @@ jobs:
       AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
       AWS_ROLE_ARN: ${{ secrets.AMPLIFY_PREVIEW_ROLE_ARN }}
       AMPLIFY_PREVIEW_ENABLED: ${{ vars.AMPLIFY_PREVIEW_ENABLED }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AMPLIFY_APP_NAME: ${{ secrets.AMPLIFY_APP_NAME }}
     steps:
       - name: Check out the same source in a fresh credential-free job
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -102,7 +105,7 @@ jobs:
       - name: Assume the preview-only role using short-lived OIDC credentials
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
         with:
-          aws-region: us-east-2
+          aws-region: ${{ secrets.AWS_REGION }}
           role-to-assume: ${{ secrets.AMPLIFY_PREVIEW_ROLE_ARN }}
           role-session-name: citylore-preview-${{ github.run_id }}
           role-duration-seconds: 3600
