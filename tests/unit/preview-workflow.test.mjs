@@ -62,7 +62,8 @@ function invocation(change = {}) {
       GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'Javokhir2001/Citylore',
       GITHUB_REPOSITORY_ID: '1492270282', GITHUB_REPOSITORY_OWNER_ID: '112633116',
       GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push',
-      GITHUB_SHA: 'a'.repeat(40), AMPLIFY_PREVIEW_ENABLED: 'true', ...change },
+      GITHUB_SHA: 'a'.repeat(40), AMPLIFY_PREVIEW_ENABLED: 'true',
+      AWS_REGION: 'eu-north-1', AMPLIFY_APP_NAME: 'citylore-ai-stockholm', ...change },
   });
   return { result, dir };
 }
@@ -105,6 +106,36 @@ if [[ $* == *'--query Status'* ]]; then printf '%s\\n' "\${CI_STATUS:-SUCCEEDED}
     CI_CALLS: calls, GITHUB_STEP_SUMMARY: summary, ...change });
   return { result, calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '', summary };
 }
+
+test('missing or malformed target configuration is rejected before any AWS call', () => {
+  for (const change of [
+    { AWS_REGION: undefined }, { AWS_REGION: '' }, { AWS_REGION: 'eu-north-1\n' },
+    { AWS_REGION: '--region=us-east-2' }, { AWS_REGION: 'not-a-region' },
+    { AMPLIFY_APP_NAME: undefined }, { AMPLIFY_APP_NAME: '' },
+    { AMPLIFY_APP_NAME: '--env production' }, { AMPLIFY_APP_NAME: 'bad/name' },
+    { AMPLIFY_APP_NAME: 'citylore-ai-stockholm\n' },
+  ]) {
+    const { result, calls, summary } = simulatedAws(change);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Invalid deployment target configuration/);
+    assert.equal(calls, '');
+    assert.equal(existsSync(summary), false);
+  }
+});
+
+test('every AWS command uses the explicitly configured region and app without a fallback', () => {
+  for (const [region, app] of [['eu-north-1', 'citylore-ai-stockholm'], ['eu-central-1', 'citylore-preview-fixture']]) {
+    const { result, calls } = simulatedAws({ AWS_REGION: region, AMPLIFY_APP_NAME: app });
+    assert.equal(result.status, 0, result.stderr);
+    const commands = calls.trim().split('\n');
+    assert.equal(commands.length, 5);
+    for (const command of commands) {
+      assert.ok(command.includes(`--region ${region}`), command);
+      assert.ok(command.includes(`--app ${app}`), command);
+    }
+    assert.doesNotMatch(calls, /us-east-2|--app citylore-ai(?: |$)/);
+  }
+});
 
 test('preview deploy reads back the exact newly created deployment without publishing raw AWS output', () => {
   const { result, calls, summary } = simulatedAws();
