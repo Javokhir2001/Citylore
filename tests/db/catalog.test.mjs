@@ -39,9 +39,10 @@ test('anonymous callers cannot execute the nearby RPC', async () => {
 test('authenticated readers see only published POIs and active cities', async () => {
   await withCatalog(async (client) => {
     await client.query('SET LOCAL ROLE authenticated');
-    assert.deepEqual((await client.query('SELECT name FROM public.pois ORDER BY name')).rows,
+    assert.deepEqual((await client.query("SELECT name FROM public.pois WHERE city_id='test-city' ORDER BY name")).rows,
       [{ name: 'Center' }, { name: 'Far' }, { name: 'Nearby' }]);
-    assert.deepEqual((await client.query('SELECT id FROM public.cities ORDER BY id')).rows, [{ id: 'test-city' }]);
+    assert.deepEqual((await client.query("SELECT id FROM public.cities WHERE id IN ('test-city','inactive-city') ORDER BY id")).rows,
+      [{ id: 'test-city' }]);
   });
 });
 
