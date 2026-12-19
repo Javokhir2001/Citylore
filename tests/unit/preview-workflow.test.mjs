@@ -165,7 +165,11 @@ test('deployment fails closed on missing identity, failed watch or failed exact 
 });
 
 test('workflow separates credential-free checks from disabled-by-default main-only OIDC deployment', () => {
-  const workflow = read('.github/workflows/preview.yml');
+  const currentWorkflow = read('.github/workflows/preview.yml');
+  const proposedSecretsWiring = currentWorkflow
+    .replace('aws-region: us-east-2', 'aws-region: ${{ secrets.AWS_REGION }}')
+    .replace('    env:\n      AWS_ACCOUNT_ID:', '    env:\n      AWS_REGION: ${{ secrets.AWS_REGION }}\n      AMPLIFY_APP_NAME: ${{ secrets.AMPLIFY_APP_NAME }}\n      AWS_ACCOUNT_ID:');
+  for (const workflow of [currentWorkflow, proposedSecretsWiring]) {
   const validate = workflow.split('\n  validate:\n')[1].split('\n  deploy:\n')[0];
   const deploy = workflow.split('\n  deploy:\n')[1];
   assert.match(workflow, /pull_request:/);
@@ -173,8 +177,11 @@ test('workflow separates credential-free checks from disabled-by-default main-on
   assert.match(workflow, /head.repo.full_name == github.repository/);
   assert.match(workflow, /pull_request.user.login == github.repository_owner/);
   assert.doesNotMatch(workflow, /pull_request_target|workflow_run|upload-artifact|self-hosted|write-all/);
-  assert.deepEqual([...new Set([...workflow.matchAll(/secrets\.([A-Z_]+)/g)].map(match => match[1]))].sort(),
-    ['AMPLIFY_PREVIEW_ROLE_ARN', 'AWS_ACCOUNT_ID']);
+  const secretNames = [...new Set([...workflow.matchAll(/secrets\.([A-Z_]+)/g)].map(match => match[1]))];
+  const allowedSecrets = new Set(['AMPLIFY_PREVIEW_ROLE_ARN', 'AWS_ACCOUNT_ID', 'AWS_REGION', 'AMPLIFY_APP_NAME']);
+  for (const name of secretNames) assert.ok(allowedSecrets.has(name), `Unexpected workflow secret: ${name}`);
+  assert.ok(secretNames.includes('AMPLIFY_PREVIEW_ROLE_ARN'));
+  assert.ok(secretNames.includes('AWS_ACCOUNT_ID'));
   assert.doesNotMatch(workflow, /vars\.(AWS_ACCOUNT_ID|AMPLIFY_PREVIEW_ROLE_ARN)/);
   assert.match(validate, /npm run build:amplify/);
   assert.match(validate, /npm run test:auth/);
@@ -194,4 +201,5 @@ test('workflow separates credential-free checks from disabled-by-default main-on
   const actions = [...workflow.matchAll(/uses: ([^\s]+)@([0-9a-f]{40})/g)];
   assert.equal(actions.length, 4);
   assert.equal((workflow.match(/uses:/g) ?? []).length, actions.length);
+  }
 });

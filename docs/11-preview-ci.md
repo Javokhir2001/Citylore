@@ -94,44 +94,46 @@ No CI permissions for app/auth updates are intentional. If backend configuration
 changes require an app update, apply that reviewed change using the separately
 authorized administrator identity rather than enlarging the CI role.
 
-## Repository target variables and workflow wiring
+## Repository target secrets and workflow wiring
 
-Create non-secret **repository** variables under **Settings → Secrets and
-variables → Actions → Variables → Repository variables**:
+Store these identifiers as **repository secrets** under **Settings → Secrets and
+variables → Actions → Secrets → Repository secrets** (the owner chose Secrets
+rather than ordinary Variables):
 
 - `AWS_REGION` = `eu-north-1`
 - `AMPLIFY_APP_NAME` = `citylore-ai-stockholm`
 
-Keep these as repository-level values, with no same-name organization or
+Keep these as repository-level secrets, with no same-name organization or
 `preview` environment override, so there is one source of truth. The script
 requires both values and rejects missing/malformed values before calling AWS;
 it has no regional or app-name fallback. The deployment environment remains
 fixed to `preview`, and IAM still limits the actual allowed app/region.
 
-Repository variables are not automatically shell environment variables. The
+Repository secrets are not automatically shell environment variables. The
 workflow owner must add these entries to the existing deployment job's `env`
 block (retain its current secrets and enablement entries):
 
 ```yaml
-      AWS_REGION: ${{ vars.AWS_REGION }}
-      AMPLIFY_APP_NAME: ${{ vars.AMPLIFY_APP_NAME }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AMPLIFY_APP_NAME: ${{ secrets.AMPLIFY_APP_NAME }}
 ```
 
 In the existing `aws-actions/configure-aws-credentials` step, replace the old
 literal region with this `with` entry; retain its other inputs:
 
 ```yaml
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: ${{ secrets.AWS_REGION }}
 ```
 
 The OIDC action and all five app/environment/deploy/watch/readback CLI commands
 then use the same region. Verify that `AMPLIFY_PREVIEW_ROLE_ARN` refers to the
 existing Stockholm **deployment** role, not the Amplify environment role. Do not
-broaden IAM to make a mismatched target work. These repository variables configure
+broaden IAM to make a mismatched target work. These repository secrets configure
 CI only; they do not set the hosted application's runtime `AWS_REGION`.
 
-Land the workflow wiring and script change together before approving another
-`main` deployment. Re-running an older failed run executes its old hardcoded
+If the script merges first, leave its resulting deployment unapproved until the
+owner’s separate workflow PR has landed. Approve only a new `main` run containing
+both changes, never the intermediate script-only revision. Re-running an older failed run executes its old hardcoded
 script and cannot pick up this fix. No workflow edit is included with the script
 refactor when the owner chooses to maintain that file themselves.
 
