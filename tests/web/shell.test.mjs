@@ -67,6 +67,6 @@ for (const [path, title, state] of routes) {
     for (const route of ['/map', '/chat', '/profile']) {
       assert.ok(navigation.includes(`href="${route}"`));
     }
-    if (path === '/chat') assert.match(html, /<fieldset\b[^>]*\bdisabled(?:[\s=>])/);
+    if (path === '/chat') assert.doesNotMatch(html, /<form\b/, 'unconfigured chat must not offer an active composer');
   });
 }

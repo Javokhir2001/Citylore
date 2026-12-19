@@ -7,6 +7,7 @@ import { bootstrapCommitChecks } from '../../tests/helpers/bootstrap-races.mjs';
 import { admissionCommitChecks } from '../../tests/helpers/admission-races.mjs';
 import { refundCommitChecks } from '../../tests/helpers/refund-races.mjs';
 import { finalizationCommitChecks } from '../../tests/helpers/finalization-races.mjs';
+import { chatCommitChecks } from '../../tests/helpers/chat-races.mjs';
 
 const roles = ['anon', 'authenticated', 'service_role'];
 const admin = testDatabase();
@@ -35,7 +36,9 @@ try {
     const existing=await admin.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=$1',[role]);
     if(existing.rowCount)assert.deepEqual(existing.rows[0],{rolsuper:false,rolbypassrls:false});
   }
-  for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)']){
+  for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)',
+    'create_chat_conversation(text,uuid,uuid)','chat_history(text,uuid)',
+    'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
     assert.equal((await admin.query('SELECT to_regprocedure($1) IS NULL AS pristine',['public.'+signature])).rows[0].pristine,true);
   }
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
@@ -82,20 +85,26 @@ try {
   const admission = await admissionCommitChecks(admin);
   const refunds = await refundCommitChecks(admin);
   const finalization = await finalizationCommitChecks(admin);
+  const chat = await chatCommitChecks(admin);
   const namespaces = await admin.query(`SELECT e.extname,n.nspname FROM pg_extension e
     JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname IN ('postgis','vector') ORDER BY e.extname`);
   assert.deepEqual(namespaces.rows, [{extname:'postgis',nspname:'extensions'},{extname:'vector',nspname:'extensions'}]);
   evidence = { committedMigrationSmoke: 'passed', appliedInSeparateTransactions: names,
-    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission, refunds, finalization };
+    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission, refunds, finalization, chat };
 } finally {
   try {
     if (cleanupAllowed) {
       await admin.query('BEGIN');
       try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
-        for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)']){
+        for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)',
+          'create_chat_conversation(text,uuid,uuid)','chat_history(text,uuid)',
+          'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
           await admin.query('DROP FUNCTION IF EXISTS public.'+signature);
         }
+        await admin.query('DROP TABLE IF EXISTS app.chat_turns');
+        await admin.query('DROP TABLE IF EXISTS app.provider_budget');
+        await admin.query('DROP TABLE IF EXISTS app.ai_runtime_config');
         await admin.query('DROP FUNCTION IF EXISTS public.finalize_ai_operation(uuid,text,jsonb)');
         await admin.query('DROP FUNCTION IF EXISTS public.begin_ai_conversation_operation(text,text,text,text,uuid)');
         await admin.query('DROP FUNCTION IF EXISTS public.refund_ai_operation(uuid)');
@@ -140,7 +149,9 @@ try {
           AND to_regprocedure('public.begin_ai_conversation_operation(text,text,text,text,uuid)') IS NULL
           AND to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS clean`);
         assert.equal(clean.rows[0].clean,true,'test fixture cleanup readback failed');
-        for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)']){
+        for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)',
+          'create_chat_conversation(text,uuid,uuid)','chat_history(text,uuid)',
+          'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
           assert.equal((await admin.query('SELECT to_regprocedure($1) IS NULL AS clean',['public.'+signature])).rows[0].clean,true);
         }
         assert.equal((await admin.query('SELECT count(*)::integer AS count FROM pg_roles WHERE rolname=ANY($1)',[createdRoles])).rows[0].count,0);

@@ -1,5 +1,5 @@
 /** Read only the small JSON envelopes these endpoints accept, not unbounded bodies. */
-export async function readInput(request: Request): Promise<Record<string, unknown> | null> {
+export async function readInput(request: Request, maxBytes = 2048): Promise<Record<string, unknown> | null> {
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json' || !request.body) return null;
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -9,7 +9,7 @@ export async function readInput(request: Request): Promise<Record<string, unknow
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 2048) { await reader.cancel(); return null; }
+      if (size > maxBytes) { await reader.cancel(); return null; }
       chunks.push(value);
     }
     const bytes = new Uint8Array(size);
