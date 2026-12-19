@@ -15,6 +15,15 @@ if [[ ${GITHUB_ACTIONS:-} != true ||
   exit 1
 fi
 
+# Explicit repository configuration, wired into this job by the workflow. Never
+# infer a region from SDK defaults or silently fall back to a previous app.
+# IAM remains the authorization boundary; these variables do not grant access.
+if [[ ! ${AWS_REGION:-} =~ ^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$ ||
+      ! ${AMPLIFY_APP_NAME:-} =~ ^[a-z][a-z0-9-]{0,62}$ ]]; then
+  printf '%s\n' 'Invalid deployment target configuration: set AWS_REGION and AMPLIFY_APP_NAME.' >&2
+  exit 1
+fi
+
 umask 077
 : "${RUNNER_TEMP:?RUNNER_TEMP is required}"
 : "${GITHUB_STEP_SUMMARY:?GITHUB_STEP_SUMMARY is required}"
@@ -26,11 +35,11 @@ fail() {
   printf '%s\n' "$1 Inspect Amplify in the authenticated AWS console." >&2
   exit 1
 }
-aws amplifygen3 app get --app citylore-ai --region us-east-2 --no-cli-pager \
+aws amplifygen3 app get --app "$AMPLIFY_APP_NAME" --region "$AWS_REGION" --no-cli-pager \
   >"$log_dir/app" 2>&1 || fail 'App preflight failed.'
-aws amplifygen3 env get --app citylore-ai --env preview --region us-east-2 --no-cli-pager \
+aws amplifygen3 env get --app "$AMPLIFY_APP_NAME" --env preview --region "$AWS_REGION" --no-cli-pager \
   >"$log_dir/environment" 2>&1 || fail 'Preview preflight failed.'
-aws amplifygen3 deploy --app citylore-ai --env preview --region us-east-2 --no-cli-pager --no-wait \
+aws amplifygen3 deploy --app "$AMPLIFY_APP_NAME" --env preview --region "$AWS_REGION" --no-cli-pager --no-wait \
   >"$log_dir/create" 2>&1 || fail 'Preview deployment request failed.'
 
 deployment_id=''
@@ -42,11 +51,11 @@ while IFS= read -r line; do
 done <"$log_dir/create"
 [[ -n $deployment_id ]] || fail 'Deployment identity was not returned.'
 
-aws amplifygen3 deployment get --id "$deployment_id" --app citylore-ai --env preview \
-  --watch --region us-east-2 --no-cli-pager >"$log_dir/watch" 2>&1 \
+aws amplifygen3 deployment get --id "$deployment_id" --app "$AMPLIFY_APP_NAME" --env preview \
+  --watch --region "$AWS_REGION" --no-cli-pager >"$log_dir/watch" 2>&1 \
   || fail 'Preview deployment did not complete successfully.'
-status="$(aws amplifygen3 deployment get --id "$deployment_id" --app citylore-ai --env preview \
-  --region us-east-2 --no-cli-pager --query Status --output text 2>"$log_dir/readback-error")" \
+status="$(aws amplifygen3 deployment get --id "$deployment_id" --app "$AMPLIFY_APP_NAME" --env preview \
+  --region "$AWS_REGION" --no-cli-pager --query Status --output text 2>"$log_dir/readback-error")" \
   || fail 'Exact deployment readback failed.'
 [[ $status == SUCCEEDED ]] || fail 'Exact deployment status was not SUCCEEDED.'
 printf 'Preview deployment succeeded for commit `%s`.\n' "$GITHUB_SHA" >>"$GITHUB_STEP_SUMMARY"

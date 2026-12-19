@@ -62,7 +62,8 @@ function invocation(change = {}) {
       GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'Javokhir2001/Citylore',
       GITHUB_REPOSITORY_ID: '1492270282', GITHUB_REPOSITORY_OWNER_ID: '112633116',
       GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push',
-      GITHUB_SHA: 'a'.repeat(40), AMPLIFY_PREVIEW_ENABLED: 'true', ...change },
+      GITHUB_SHA: 'a'.repeat(40), AMPLIFY_PREVIEW_ENABLED: 'true',
+      AWS_REGION: 'eu-north-1', AMPLIFY_APP_NAME: 'citylore-ai-stockholm', ...change },
   });
   return { result, dir };
 }
@@ -106,6 +107,36 @@ if [[ $* == *'--query Status'* ]]; then printf '%s\\n' "\${CI_STATUS:-SUCCEEDED}
   return { result, calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '', summary };
 }
 
+test('missing or malformed target configuration is rejected before any AWS call', () => {
+  for (const change of [
+    { AWS_REGION: undefined }, { AWS_REGION: '' }, { AWS_REGION: 'eu-north-1\n' },
+    { AWS_REGION: '--region=us-east-2' }, { AWS_REGION: 'not-a-region' },
+    { AMPLIFY_APP_NAME: undefined }, { AMPLIFY_APP_NAME: '' },
+    { AMPLIFY_APP_NAME: '--env production' }, { AMPLIFY_APP_NAME: 'bad/name' },
+    { AMPLIFY_APP_NAME: 'citylore-ai-stockholm\n' },
+  ]) {
+    const { result, calls, summary } = simulatedAws(change);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Invalid deployment target configuration/);
+    assert.equal(calls, '');
+    assert.equal(existsSync(summary), false);
+  }
+});
+
+test('every AWS command uses the explicitly configured region and app without a fallback', () => {
+  for (const [region, app] of [['eu-north-1', 'citylore-ai-stockholm'], ['eu-central-1', 'citylore-preview-fixture']]) {
+    const { result, calls } = simulatedAws({ AWS_REGION: region, AMPLIFY_APP_NAME: app });
+    assert.equal(result.status, 0, result.stderr);
+    const commands = calls.trim().split('\n');
+    assert.equal(commands.length, 5);
+    for (const command of commands) {
+      assert.ok(command.includes(`--region ${region}`), command);
+      assert.ok(command.includes(`--app ${app}`), command);
+    }
+    assert.doesNotMatch(calls, /us-east-2|--app citylore-ai(?: |$)/);
+  }
+});
+
 test('preview deploy reads back the exact newly created deployment without publishing raw AWS output', () => {
   const { result, calls, summary } = simulatedAws();
   assert.equal(result.status, 0, result.stderr);
@@ -134,7 +165,11 @@ test('deployment fails closed on missing identity, failed watch or failed exact 
 });
 
 test('workflow separates credential-free checks from disabled-by-default main-only OIDC deployment', () => {
-  const workflow = read('.github/workflows/preview.yml');
+  const currentWorkflow = read('.github/workflows/preview.yml');
+  const proposedSecretsWiring = currentWorkflow
+    .replace('aws-region: us-east-2', 'aws-region: ${{ secrets.AWS_REGION }}')
+    .replace('    env:\n      AWS_ACCOUNT_ID:', '    env:\n      AWS_REGION: ${{ secrets.AWS_REGION }}\n      AMPLIFY_APP_NAME: ${{ secrets.AMPLIFY_APP_NAME }}\n      AWS_ACCOUNT_ID:');
+  for (const workflow of [currentWorkflow, proposedSecretsWiring]) {
   const validate = workflow.split('\n  validate:\n')[1].split('\n  deploy:\n')[0];
   const deploy = workflow.split('\n  deploy:\n')[1];
   assert.match(workflow, /pull_request:/);
@@ -142,8 +177,11 @@ test('workflow separates credential-free checks from disabled-by-default main-on
   assert.match(workflow, /head.repo.full_name == github.repository/);
   assert.match(workflow, /pull_request.user.login == github.repository_owner/);
   assert.doesNotMatch(workflow, /pull_request_target|workflow_run|upload-artifact|self-hosted|write-all/);
-  assert.deepEqual([...new Set([...workflow.matchAll(/secrets\.([A-Z_]+)/g)].map(match => match[1]))].sort(),
-    ['AMPLIFY_PREVIEW_ROLE_ARN', 'AWS_ACCOUNT_ID']);
+  const secretNames = [...new Set([...workflow.matchAll(/secrets\.([A-Z_]+)/g)].map(match => match[1]))];
+  const allowedSecrets = new Set(['AMPLIFY_PREVIEW_ROLE_ARN', 'AWS_ACCOUNT_ID', 'AWS_REGION', 'AMPLIFY_APP_NAME']);
+  for (const name of secretNames) assert.ok(allowedSecrets.has(name), `Unexpected workflow secret: ${name}`);
+  assert.ok(secretNames.includes('AMPLIFY_PREVIEW_ROLE_ARN'));
+  assert.ok(secretNames.includes('AWS_ACCOUNT_ID'));
   assert.doesNotMatch(workflow, /vars\.(AWS_ACCOUNT_ID|AMPLIFY_PREVIEW_ROLE_ARN)/);
   assert.match(validate, /npm run build:amplify/);
   assert.match(validate, /npm run test:auth/);
@@ -163,4 +201,5 @@ test('workflow separates credential-free checks from disabled-by-default main-on
   const actions = [...workflow.matchAll(/uses: ([^\s]+)@([0-9a-f]{40})/g)];
   assert.equal(actions.length, 4);
   assert.equal((workflow.match(/uses:/g) ?? []).length, actions.length);
+  }
 });

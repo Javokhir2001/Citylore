@@ -30,8 +30,8 @@ this workflow.
 - Checkout does not retain Git credentials. Third-party actions and the AWS CLI
   archive are pinned. No shared dependency cache or uploaded deployment artifact
   crosses jobs. Checksums/pins establish identity, not a security audit.
-- The dedicated deployment role can upload source and deploy `citylore-ai`'s
-  `preview` environment in Ohio. It has no direct permission to create apps/IAM
+- The dedicated deployment role can upload source and deploy the configured app's
+  `preview` environment in the configured region. It has no direct permission to create apps/IAM
   roles, call app/auth management APIs, read secrets, invoke Bedrock, connect to
   the database or deploy production. **A deployment is still privileged:** it can
   replace preview code and apply migrations/backend settings, changing preview
@@ -60,7 +60,7 @@ successful deployment. No permanent AWS keys are needed.
 
 Bootstrap is deliberately not part of CI. Create the app/backend from the
 reviewed `main` configuration if it does not exist yet, without a Git connection.
-Confirm the AWS account and Ohio region before creating anything. Inspect the
+Confirm the AWS account and configured region before creating anything. Inspect the
 Amplify preview environment's build/runtime role; a CLI-created role can have
 `PowerUserAccess`, and runtime `scoped` mode does not narrow the **build** role.
 Replace unnecessary privileges before enabling CI. Also inspect backend auth,
@@ -70,6 +70,10 @@ The policy files below are reviewable templates, not applied IAM resources:
 
 - `infra/ci/preview-trust.json`: federated trust, exact immutable `preview` environment subject.
 - `infra/ci/preview-permissions.json`: source upload and preview-only deployment.
+  This is the original Ohio/app-specific template, not a live Stockholm policy.
+  Match its region conditions and resource ARNs to the approved target before
+  applying it; changing GitHub variables does not change IAM permissions. Reuse
+  the existing scoped Stockholm roles rather than attaching the old template.
 
 Replace `${AWS_ACCOUNT_ID}` with the intended account's 12-digit ID in a private
 copy of each template. Do not commit the rendered copies. In IAM:
@@ -89,6 +93,49 @@ copy of each template. Do not commit the rendered copies. In IAM:
 No CI permissions for app/auth updates are intentional. If backend configuration
 changes require an app update, apply that reviewed change using the separately
 authorized administrator identity rather than enlarging the CI role.
+
+## Repository target secrets and workflow wiring
+
+Store these identifiers as **repository secrets** under **Settings → Secrets and
+variables → Actions → Secrets → Repository secrets** (the owner chose Secrets
+rather than ordinary Variables):
+
+- `AWS_REGION` = `eu-north-1`
+- `AMPLIFY_APP_NAME` = `citylore-ai-stockholm`
+
+Keep these as repository-level secrets, with no same-name organization or
+`preview` environment override, so there is one source of truth. The script
+requires both values and rejects missing/malformed values before calling AWS;
+it has no regional or app-name fallback. The deployment environment remains
+fixed to `preview`, and IAM still limits the actual allowed app/region.
+
+Repository secrets are not automatically shell environment variables. The
+workflow owner must add these entries to the existing deployment job's `env`
+block (retain its current secrets and enablement entries):
+
+```yaml
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AMPLIFY_APP_NAME: ${{ secrets.AMPLIFY_APP_NAME }}
+```
+
+In the existing `aws-actions/configure-aws-credentials` step, replace the old
+literal region with this `with` entry; retain its other inputs:
+
+```yaml
+          aws-region: ${{ secrets.AWS_REGION }}
+```
+
+The OIDC action and all five app/environment/deploy/watch/readback CLI commands
+then use the same region. Verify that `AMPLIFY_PREVIEW_ROLE_ARN` refers to the
+existing Stockholm **deployment** role, not the Amplify environment role. Do not
+broaden IAM to make a mismatched target work. These repository secrets configure
+CI only; they do not set the hosted application's runtime `AWS_REGION`.
+
+If the script merges first, leave its resulting deployment unapproved until the
+owner’s separate workflow PR has landed. Approve only a new `main` run containing
+both changes, never the intermediate script-only revision. Re-running an older failed run executes its old hardcoded
+script and cannot pick up this fix. No workflow edit is included with the script
+refactor when the owner chooses to maintain that file themselves.
 
 ## Enable only after review and bootstrap
 
