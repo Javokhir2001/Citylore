@@ -49,9 +49,9 @@ export async function chatRequest(request:Request,action:ChatAction,provided?:De
     if(request.headers.get('content-type')?.split(';')[0]?.trim()!=='application/json')return error('INVALID_INPUT');
     const body=await readInput(request,8192);
     if(action==='create'){
-      if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==2||Object.keys(body).some(k=>!['id','poi_id'].includes(k))||
-        typeof body.id!=='string'||!UUID.test(body.id)||typeof body.poi_id!=='string'||!UUID.test(body.poi_id))return error('INVALID_INPUT');
-      return Response.json(await deps.rpc('create_chat_conversation',{p_subject:subject,p_id:body.id,p_poi_id:body.poi_id}),{headers});
+      if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length>2||Object.keys(body).some(k=>!['id','poi_id'].includes(k))||
+        typeof body.id!=='string'||!UUID.test(body.id)||(body.poi_id!==undefined&&body.poi_id!==null&&(typeof body.poi_id!=='string'||!UUID.test(body.poi_id))))return error('INVALID_INPUT');
+      return Response.json(await deps.rpc('create_chat_conversation',{p_subject:subject,p_id:body.id,p_poi_id:body.poi_id??null}),{headers});
     }
     const input=parseChatInput(body);
     // Configuration gate before debit. Runtime DB kill switch is enforced atomically in admission.

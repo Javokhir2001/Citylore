@@ -36,3 +36,13 @@ test('chat fails closed without backend/session/provider and never exposes excep
  const response=await chatRequest(request(input),'send',{...f.dependencies,rpc:async()=>{throw Error('PRIVATE SQL');}});
  assert.equal(response.status,503);assert.doesNotMatch(await response.text(),/PRIVATE SQL/);
 });
+test('conversation creation permits omitted or null POI but rejects invalid and foreign fields',async()=>{
+ for(const body of [{id},{id,poi_id:null},{id,poi_id:id}]){
+  const f=fixture();const response=await chatRequest(request(body),'create',f.dependencies);
+  assert.equal(response.status,200);
+  assert.deepEqual(f.calls,[['create_chat_conversation',{p_subject:'owner-a',p_id:id,p_poi_id:body.poi_id??null}]]);
+ }
+ for(const body of [{id,poi_id:''},{id,poi_id:12},{id,p_subject:'victim'},{id,city:'invalid'},{}]){
+  const f=fixture();assert.equal((await chatRequest(request(body),'create',f.dependencies)).status,400);assert.equal(f.calls.length,0);
+ }
+});

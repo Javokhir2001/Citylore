@@ -52,3 +52,9 @@ test('map API refuses trailing line terminators and duplicate city parameters wi
     assert.equal(called, false);
   }
 });
+test('map prefers Tashkent explicitly regardless of catalog sort order',async()=>{
+ const calls=[];const tashkent={...city,id:'tashkent',name:'Tashkent'};
+ const session={client:{rpc:async(name,args)=>{calls.push([name,args]);return {data:name==='map_cities'?[{...city,id:'stockholm'},tashkent]:[],error:null};}}};
+ const result=await feature.mapResponse(new Request('https://app.example.test/api/map'),async()=>session);
+ assert.equal(result.status,200);assert.deepEqual(calls[1],['map_pois',{p_city_id:'tashkent'}]);
+});
