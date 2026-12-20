@@ -1,5 +1,4 @@
 import { ChatPanel } from '../../components/chat-panel';
-import { PageHeading } from '../../components/page-heading';
 
 export const metadata = { title: 'Stories' };
 export default async function ChatPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
@@ -7,8 +6,8 @@ export default async function ChatPage({searchParams}:{searchParams:Promise<Reco
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const poiId=typeof query.poi==='string'&&uuid.test(query.poi)?query.poi:undefined;
   const conversationId=typeof query.conversation==='string'&&uuid.test(query.conversation)?query.conversation:undefined;
-  return <>
-    <PageHeading eyebrow="Explore / Chat" title="Every place has a story." description="Bring a question. Leave with a different perspective."/>
+  return <section data-immersive="chat" className="flex min-h-0 flex-1 flex-col gap-3">
+    <h1 className="text-xl font-medium tracking-tight">Your city guide</h1>
     <ChatPanel {...(poiId?{poiId}:{})} {...(conversationId?{conversationId}:{})}/>
-  </>;
+  </section>;
 }

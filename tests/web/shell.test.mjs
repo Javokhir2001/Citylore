@@ -43,8 +43,8 @@ test('landing matches the selected Quiet design', async () => {
 
 const routes = [
   ['/', 'Look closer.', 'Application preview'],
-  ['/map', 'Your next discovery starts here.', 'Map connection pending'],
-  ['/chat', 'Every place has a story.', 'Storytelling is not connected'],
+  ['/map', 'Explore', 'Map connection pending'],
+  ['/chat', 'Your city guide', 'Storytelling is not connected'],
   ['/profile', 'Your CityLore.', 'No account connected'],
   ['/login', 'Let the city in.', 'Sign-in is not connected'],
 ];
@@ -70,3 +70,8 @@ for (const [path, title, state] of routes) {
     if (path === '/chat') assert.doesNotMatch(html, /<form\b/, 'unconfigured chat must not offer an active composer');
   });
 }
+test('immersive surfaces reserve safe-area space above compact fixed navigation',async()=>{
+ const html=await(await fetch(new URL('/map',base))).text();
+ const main=html.match(/<main[^>]*>/)?.[0];
+ assert.ok(main?.includes('compact:has-[[data-immersive]]:pb-[calc(92px+env(safe-area-inset-bottom))]'));
+});

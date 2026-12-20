@@ -19,3 +19,8 @@ test('map worker is explicitly copied from pinned package and permitted only fro
   assert.match(policy, /(?:^|; )worker-src 'self';/);
   assert.doesNotMatch(policy, /blob:|unsafe-eval|https:\/\/.*tile/);
 });
+test('Quiet zoom icon overrides outrank the installed library selectors without data image CSP',async()=>{
+ const css=await readFile(new URL('../../src/app/map/map.css',import.meta.url),'utf8');
+ for(const action of ['in','out'])assert.ok(css.includes(`.citylore-map .maplibregl-ctrl button.maplibregl-ctrl-zoom-${action} .maplibregl-ctrl-icon`));
+ assert.match(css,/background-image: none/);
+});
