@@ -22,6 +22,72 @@ test('new conversation navigates canonically before loading or enabling its comp
   assert.equal(calls.filter(call=>call==='create').length,1,'account refresh/remount must not create an empty conversation');
 });
 
+test('bare chat reuses the newest guide among newer POI conversations without creating or loading',async()=>{
+  const calls=[];
+  const recent=[{id:'poi-newest',poi_id:'place'},{id:'guide-newest',poi_id:null},{id:'guide-older',poi_id:null}];
+  const fetcher=async(path,options={})=>{
+    calls.push([path,options.method??'GET']);
+    if(options.method==='POST')return Response.json({id:'unwanted-new-guide'});
+    return Response.json(recent);
+  };
+  const list=await (await fetcher('/api/conversations')).json();
+  const navigations=[];
+  const result=await session.initializeChatSession(undefined,
+    async()=>(await (await fetcher('/api/conversations',{method:'POST'})).json()).id,
+    url=>navigations.push(url),()=>assert.fail('canonical navigation must happen before history load'),
+    {recent:list});
+  assert.equal(result,null);
+  assert.deepEqual(navigations,['/chat?conversation=guide-newest']);
+  assert.deepEqual(calls,[['/api/conversations','GET']]);
+});
+
+test('explicit conversation wins over recent guide, POI and deliberate New',async()=>{
+  const loaded=[];
+  const history={conversation:{id:'explicit'}};
+  const result=await session.initializeChatSession('explicit',()=>assert.fail('must not create'),
+    ()=>assert.fail('must not redirect'),async id=>{loaded.push(id);return history;},
+    {recent:[{id:'guide',poi_id:null}],poiId:'place',fresh:true});
+  assert.equal(result,history);assert.deepEqual(loaded,['explicit']);
+});
+
+for(const [name,options] of [['POI deep link',{poiId:'place'}],['deliberate New',{fresh:true}]]){
+  test(name+' creates once despite a recent guide, then canonical remount only loads',async()=>{
+    let creates=0;const navigations=[];
+    const create=async()=>{creates++;return 'fresh-guide';};
+    const load=async id=>({conversation:{id}});
+    assert.equal(await session.initializeChatSession(undefined,create,url=>navigations.push(url),load,
+      {recent:[{id:'old-guide',poi_id:null}],...options}),null);
+    assert.deepEqual(navigations,['/chat?conversation=fresh-guide']);
+    await session.initializeChatSession('fresh-guide',create,()=>assert.fail('must not redirect'),load);
+    assert.equal(creates,1);
+  });
+}
+
+test('bare chat with only POI recent entries creates one guide and does not reorder history',async()=>{
+  const recent=[{id:'place-b',poi_id:'b'},{id:'place-a',poi_id:'a'}];
+  const before=structuredClone(recent);let creates=0;
+  assert.equal(await session.initializeChatSession(undefined,async()=>{creates++;return 'first-guide';},
+    url=>assert.equal(url,'/chat?conversation=first-guide'),()=>assert.fail('navigate first'),{recent}),null);
+  assert.equal(creates,1);assert.deepEqual(recent,before);
+});
+
+for(const mode of ['reuse','create','explicit']){
+  test('identity abort prevents late '+mode+' navigation or load',async()=>{
+    const controller=new AbortController();controller.abort();
+    await assert.rejects(session.initializeChatSession(mode==='explicit'?'explicit':undefined,
+      ()=>assert.fail('aborted owner must not create'),()=>assert.fail('aborted owner must not navigate'),
+      ()=>assert.fail('aborted owner must not load'),
+      {recent:mode==='reuse'?[{id:'old-owner-guide',poi_id:null}]:[],signal:controller.signal}),{name:'AbortError'});
+  });
+}
+
+test('identity abort during creation prevents late canonical navigation',async()=>{
+  const controller=new AbortController();
+  await assert.rejects(session.initializeChatSession(undefined,async()=>{controller.abort();return 'old-owner-guide';},
+    ()=>assert.fail('aborted owner must not navigate'),()=>assert.fail('navigate first'),
+    {signal:controller.signal}),{name:'AbortError'});
+});
+
 test('interleaved TURN_PENDING discovers the other tab key and recovers by status only',async()=>{
   const id='conversation-one';
   const otherKey='other-tab-turn-00000001';

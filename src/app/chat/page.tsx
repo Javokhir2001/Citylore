@@ -8,6 +8,6 @@ export default async function ChatPage({searchParams}:{searchParams:Promise<Reco
   const conversationId=typeof query.conversation==='string'&&uuid.test(query.conversation)?query.conversation:undefined;
   return <section data-immersive="chat" className="flex min-h-0 flex-1 flex-col gap-3">
     <h1 className="text-xl font-medium tracking-tight">Your city guide</h1>
-    <ChatPanel {...(poiId?{poiId}:{})} {...(conversationId?{conversationId}:{})}/>
+    <ChatPanel fresh={query.new==='1'} {...(poiId?{poiId}:{})} {...(conversationId?{conversationId}:{})}/>
   </section>;
 }

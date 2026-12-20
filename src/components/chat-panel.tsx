@@ -9,15 +9,15 @@ const button='min-h-11 rounded-sm border border-rule px-4 py-2 text-sm font-medi
 type Conversation={id:string;title:string;poi_id:string|null};
 type History={conversation:Conversation;messages:ChatMessage[];pending_key?:string|null};
 const errors:Record<string,string>={AI_DISABLED:'AI storytelling is not enabled yet. Your credits have not been charged.',INSUFFICIENT_CREDITS:'You do not have enough credits for another answer.',RATE_LIMITED:'Please wait before asking another question.',PROVIDER_BUDGET_EXHAUSTED:'Today’s storytelling allowance is used up. Your credits have not been charged.',POI_NOT_FOUND:'This place is no longer published.',CONVERSATION_NOT_FOUND:'This conversation is unavailable.',UNAUTHENTICATED:'Your session ended. Sign in again.',ACCOUNT_DELETING:'This account is being deleted.',TURN_PENDING:'Another answer is still being processed. Check its status before sending again.'};
-export function ChatPanel({poiId,conversationId}:{poiId?:string;conversationId?:string}){
+export function ChatPanel({poiId,conversationId,fresh=false}:{poiId?:string;conversationId?:string;fresh?:boolean}){
   const account=useAccount();
   if(account.status==='loading')return <p role="status" className="text-muted">Checking your account…</p>;
   if(account.status==='unconfigured')return <section className="space-y-3"><h2 className="text-xl font-medium">Storytelling is not connected</h2><p className="text-muted">No messages are sent and no credits are charged.</p></section>;
   if(account.status!=='signed-in')return <div className="space-y-4"><p className="text-muted">Sign in to meet your city guide and save your conversations.</p><a className={`${button} inline-flex items-center`} href="/login">Sign in</a></div>;
   if(!account.account?.profile)return <p className="text-muted">Complete <a href="/profile" className="underline">account setup</a> before starting a conversation.</p>;
-  return <SessionChat key={`${account.account.user.id}:${conversationId??''}:${poiId??''}`} owner={account.account.user.id} balance={account.account.profile.credit_balance} refresh={account.refresh} {...(poiId?{poiId}:{})} {...(conversationId?{initialConversation:conversationId}:{})}/>;
+  return <SessionChat key={`${account.account.user.id}:${conversationId??''}:${poiId??''}:${fresh}`} owner={account.account.user.id} balance={account.account.profile.credit_balance} refresh={account.refresh} fresh={fresh} {...(poiId?{poiId}:{})} {...(conversationId?{initialConversation:conversationId}:{})}/>;
 }
-function SessionChat({owner,balance,refresh,poiId,initialConversation}:{owner:string;balance:number;refresh:()=>Promise<boolean>;poiId?:string;initialConversation?:string}){
+function SessionChat({owner,balance,refresh,poiId,initialConversation,fresh}:{owner:string;balance:number;refresh:()=>Promise<boolean>;poiId?:string;initialConversation?:string;fresh:boolean}){
   const [history,setHistory]=useState<History|null>(null);
   const [recent,setRecent]=useState<Conversation[]>([]);
   const [question,setQuestion]=useState('');
@@ -82,7 +82,9 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation}:{owner:st
             newId.current??=crypto.randomUUID();
             const created=await json('/api/conversations',controller.signal,{id:newId.current,poi_id:poiId});
             return created.id;
-          },url=>window.location.replace(url),id=>load(id,controller.signal));
+          },url=>window.location.replace(url),id=>load(id,controller.signal),{
+            recent:Array.isArray(list)?list:[],fresh,signal:controller.signal,...(poiId?{poiId}:{}),
+          });
           // A full canonical navigation supplies fresh server props. Do not
           // enable a composer in the old POI-keyed session while it is pending.
           if(!loaded)return;
@@ -160,11 +162,11 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation}:{owner:st
       </div>
     </div>
     <aside className="min-h-0 min-w-0 overflow-y-auto py-2 compact:hidden" aria-label="Recent conversations">
-      <a href="/chat" className={`${button} mb-5 inline-flex items-center`}>New conversation</a>
+      <a href="/chat?new=1" className={`${button} mb-5 inline-flex items-center`}>New conversation</a>
       <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">Your conversations</h2>
       {recent.length===0&&<p className="text-sm text-muted">Your next discovery starts with a question.</p>}
       <ul className="space-y-1">{recent.map(conversation=><li key={conversation.id}><a href={'/chat?conversation='+encodeURIComponent(conversation.id)} aria-current={history?.conversation.id===conversation.id?'page':undefined} className="block min-h-11 break-words rounded-sm px-3 py-3 text-sm hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium">{conversation.title}</a></li>)}</ul>
     </aside>
-    <details className="hidden compact:block"><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm">Your conversations</summary><a className={`${button} inline-flex items-center`} href="/chat">New conversation</a><ul>{recent.map(conversation=><li key={conversation.id}><a className="inline-flex min-h-11 items-center break-words py-2 text-sm underline" href={'/chat?conversation='+encodeURIComponent(conversation.id)}>{conversation.title}</a></li>)}</ul></details>
+    <details className="hidden compact:block"><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm">Your conversations</summary><a className={`${button} inline-flex items-center`} href="/chat?new=1">New conversation</a><ul>{recent.map(conversation=><li key={conversation.id}><a className="inline-flex min-h-11 items-center break-words py-2 text-sm underline" href={'/chat?conversation='+encodeURIComponent(conversation.id)}>{conversation.title}</a></li>)}</ul></details>
   </div>;
 }

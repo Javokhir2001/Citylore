@@ -23,8 +23,14 @@ local tests use synthetic managed-auth/provider fixtures and real PostgreSQL.
 - `POST /api/conversations`: `{id, poi_id?}` creates an owned conversation
   idempotently. Omitted or null `poi_id` starts a Tashkent city guide; an explicit
   POI must be published in an active city. Reusing the ID with a different owner
-  or POI scope is rejected. Opening `/chat` creates and canonically navigates to
-  the owned conversation before enabling its composer, without charging credits.
+  or POI scope is rejected. Bare `/chat` reuses the first no-POI guide from the
+  latest 30 owned conversations (backend newest-first order), creating only when
+  that fetched window has no guide. It canonically navigates before enabling the
+  composer, without charging credits. Explicit conversation URLs take priority;
+  POI deep links retain place-bound creation. **New conversation** deliberately
+  creates a fresh guide via `/chat?new=1`, then navigates to its canonical URL.
+  This client reuse is not API creation rate limiting or a cross-tab uniqueness
+  guarantee; concurrent first visits may still create distinct conversations.
 - `GET /api/conversations/history?conversation=<uuid>`: latest 100 messages,
   frozen curated source references and the current pending idempotency key.
 - `POST /api/chat`: `{conversation_id, key, question}`. Keys are 16–100 ASCII
