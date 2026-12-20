@@ -7,7 +7,7 @@ export const metadata = { title: 'Profile' };
 
 export default function ProfilePage() {
   return (
-    <>
+    <section className="mx-auto w-full max-w-[680px] compact:mx-0">
       <PageHeading
         eyebrow="Explore / Profile"
         title="Your CityLore."
@@ -21,6 +21,6 @@ export default function ProfilePage() {
           are connected. This preview does not display a simulated wallet or user profile.
         </ConnectionState>
       )}
-    </>
+    </section>
   );
 }

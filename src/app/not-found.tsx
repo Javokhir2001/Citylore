@@ -4,7 +4,7 @@ import { PageHeading } from '../components/page-heading';
 
 export default function NotFound() {
   return (
-    <section className="max-w-[680px]">
+    <section className="mx-auto w-full max-w-[680px] compact:mx-0">
       <PageHeading eyebrow="Off the beaten path" title="This place isn’t on our map." />
       <Link
         className="inline-flex min-h-[54px] max-w-full items-center justify-between
