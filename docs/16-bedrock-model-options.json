@@ -1,0 +1,420 @@
+{
+  "checkedAt": "2026-12-20",
+  "currency": "USD",
+  "unit": "per 1 million tokens",
+  "tier": "standard uncached text, <=100000 input tokens",
+  "warning": "Public list rates, not an account quote or a billing cap; no live inference or measured quality. Other charges/taxes and model lifecycle/access must be checked by owner. Price presence is not availability.",
+  "pricingPage": "https://aws.amazon.com/bedrock/pricing/",
+  "options": [
+    {
+      "name": "Nova Lite",
+      "modelId": "amazon.nova-lite-v1:0",
+      "sourceRegion": "eu-north-1",
+      "inferenceScope": "in-region",
+      "launchDate": "2024-12-05",
+      "converseStreaming": true,
+      "reasoning": "not enabled",
+      "vendorClaimsOnly": true,
+      "qualityTested": false,
+      "modelCard": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html",
+      "priceRecords": [
+        {
+          "region": "eu-north-1",
+          "model": "Nova Lite",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.26,
+          "sku": "E4Z3PKDHV45PZQMB",
+          "usageType": "EUN1-NovaLite-output-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Nova Lite",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.065,
+          "sku": "5B2T2U8FNRYYV6G4",
+          "usageType": "EUN1-NovaLite-input-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova Lite",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.24,
+          "sku": "CBZ6A6U7XK8WJ3KA",
+          "usageType": "USE1-NovaLite-output-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova Lite",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.06,
+          "sku": "QRGWJ3P8FT28EYX2",
+          "usageType": "USE1-NovaLite-input-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        }
+      ]
+    },
+    {
+      "name": "Claude Haiku 5.5",
+      "modelId": "eu.anthropic.claude-haiku-5-5",
+      "sourceRegion": "eu-north-1",
+      "inferenceScope": "EU geo cross-region",
+      "launchDate": "2026-10-07",
+      "converseStreaming": true,
+      "reasoning": "explicitly disabled; effort low",
+      "vendorClaimsOnly": true,
+      "qualityTested": false,
+      "modelCard": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html",
+      "priceRecords": [
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "global",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.1,
+          "sku": "PY6KGDHADX2CZU59",
+          "usageType": "EUN1-MP:EUN1_input_tokens_global_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "global",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.5,
+          "sku": "BVB8PPRNRFZXYR8G",
+          "usageType": "EUN1-MP:EUN1_output_tokens_global_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.55,
+          "sku": "22QAQF8MGHZVA573",
+          "usageType": "EUN1-MP:EUN1_output_tokens_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.11,
+          "sku": "6ASFTTF8N6RFEBD2",
+          "usageType": "EUN1-MP:EUN1_input_tokens_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.55,
+          "sku": "KYPW3D8EBWFD83XS",
+          "usageType": "USE1-MP:USE1_output_tokens_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "global",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.1,
+          "sku": "CT2JY6DA5N94ZAXN",
+          "usageType": "USE1-MP:USE1_input_tokens_global_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.11,
+          "sku": "GWDHRAKM6RFD2XYJ",
+          "usageType": "USE1-MP:USE1_input_tokens_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 5.5",
+          "scope": "global",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.5,
+          "sku": "9C6E7ATQE23Q4W66",
+          "usageType": "USE1-MP:USE1_output_tokens_global_standard-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        }
+      ]
+    },
+    {
+      "name": "Nova 2 Lite",
+      "modelId": "eu.amazon.nova-2-lite-v1:0",
+      "sourceRegion": "eu-north-1",
+      "inferenceScope": "EU geo cross-region",
+      "launchDate": "2025-12-02",
+      "converseStreaming": true,
+      "reasoning": "off by vendor default; reasoningConfig omitted",
+      "vendorClaimsOnly": true,
+      "qualityTested": false,
+      "modelCard": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html",
+      "priceRecords": [
+        {
+          "region": "eu-north-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "global",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.33,
+          "sku": "J6FYZBSHHJPT4B3F",
+          "usageType": "EUN1-Nova2.0Lite-input-tokens-cross-region-global",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "global",
+          "direction": "Output tokens",
+          "usdPerMillion": 2.72,
+          "sku": "FQW9WF368R4CBDY9",
+          "usageType": "EUN1-Nova2.0Lite-output-tokens-cross-region-global",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 2.992,
+          "sku": "NFAAW2ZWR6WG74XC",
+          "usageType": "EUN1-Nova2.0Lite-output-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.363,
+          "sku": "MZFMBWU7JEKM3XZE",
+          "usageType": "EUN1-Nova2.0Lite-input-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.33,
+          "sku": "FY8T82UUN7VZR55K",
+          "usageType": "USE1-Nova2.0Lite-input-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "global",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.3,
+          "sku": "EPMQ24NAG4R6FPX8",
+          "usageType": "USE1-Nova2.0Lite-input-tokens-cross-region-global",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 2.75,
+          "sku": "DY69Q8C3F88CHA2Q",
+          "usageType": "USE1-Nova2.0Lite-output-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova 2.0 Lite",
+          "scope": "global",
+          "direction": "Output tokens",
+          "usdPerMillion": 2.5,
+          "sku": "PT8HC9XDED4UMEZX",
+          "usageType": "USE1-Nova2.0Lite-output-tokens-cross-region-global",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        }
+      ]
+    }
+  ],
+  "notShortlisted": [
+    {
+      "name": "Nova Micro",
+      "reason": "Text-only cheapest baseline; no proven dialogue advantage; requires EU profile in Stockholm, not bare model ID.",
+      "modelCard": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-micro.html",
+      "priceRecords": [
+        {
+          "region": "eu-north-1",
+          "model": "Nova Micro",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.152,
+          "sku": "ZJ4WQHMRYTF5BB35",
+          "usageType": "EUN1-NovaMicro-output-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Nova Micro",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.038,
+          "sku": "UWXJSU9FMU6PPYKF",
+          "usageType": "EUN1-NovaMicro-input-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/eu-north-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova Micro",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 0.035,
+          "sku": "XAR69MSGZSU6FEM9",
+          "usageType": "USE1-NovaMicro-input-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Nova Micro",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 0.14,
+          "sku": "YUSGHKDUPQRC75RK",
+          "usageType": "USE1-NovaMicro-output-tokens",
+          "effectiveDate": "2026-12-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/20261211204013/us-east-1/index.json"
+        }
+      ]
+    },
+    {
+      "name": "Claude Haiku 4.5",
+      "reason": "Legacy comparison, currently active but substantially dearer than 5.5; no quality assertion.",
+      "modelCard": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html",
+      "priceRecords": [
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "global",
+          "direction": "Input tokens",
+          "usdPerMillion": 1.0,
+          "sku": "4AEV8PETWQMX6PJG",
+          "usageType": "EUN1-MP:EUN1_InputTokenCount_Global-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 5.5,
+          "sku": "C34SNXGB77XAMPBP",
+          "usageType": "EUN1-MP:EUN1_OutputTokenCount-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "global",
+          "direction": "Output tokens",
+          "usdPerMillion": 5.0,
+          "sku": "XCDVMUVQK94UD3SS",
+          "usageType": "EUN1-MP:EUN1_OutputTokenCount_Global-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "eu-north-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 1.1,
+          "sku": "FEB4ER8MGKNQNXZ5",
+          "usageType": "EUN1-MP:EUN1_InputTokenCount-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/eu-north-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "global",
+          "direction": "Input tokens",
+          "usdPerMillion": 1.0,
+          "sku": "DY4B4Q3TRTAY8V6G",
+          "usageType": "USE1-MP:USE1_InputTokenCount_Global-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "regional-or-geo",
+          "direction": "Input tokens",
+          "usdPerMillion": 1.1,
+          "sku": "JQDUC8Q4K8C6GSGH",
+          "usageType": "USE1-MP:USE1_InputTokenCount-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "global",
+          "direction": "Output tokens",
+          "usdPerMillion": 5.0,
+          "sku": "XADKFYXVGBFBJSU7",
+          "usageType": "USE1-MP:USE1_OutputTokenCount_Global-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        },
+        {
+          "region": "us-east-1",
+          "model": "Claude Haiku 4.5",
+          "scope": "regional-or-geo",
+          "direction": "Output tokens",
+          "usdPerMillion": 5.5,
+          "sku": "X629GDA2GXAP6R54",
+          "usageType": "USE1-MP:USE1_OutputTokenCount-Units",
+          "effectiveDate": "2026-11-01T00:00:00Z",
+          "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockFoundationModels/20261218213014/us-east-1/index.json"
+        }
+      ]
+    }
+  ]
+}

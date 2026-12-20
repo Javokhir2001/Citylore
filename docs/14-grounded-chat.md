@@ -96,6 +96,8 @@ this slice does not implement that deletion workflow or a cascade policy.
 ## Activation: separate authorization required
 
 Nothing in this change enables hosted inference or modifies IAM/integrations.
+[Bedrock connection readiness](16-bedrock-connection.md) provides current sourced
+model options, offline budget/policy planning and owner-only setup instructions.
 Both gates default closed:
 
 1. Server configuration requires `CITYLORE_AI_ENABLED=true`, `BEDROCK_REGION`
