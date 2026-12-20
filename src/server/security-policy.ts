@@ -21,8 +21,8 @@ export function shouldApplyDocumentPolicy(pathname: string, headers: Headers) {
   return !/\.(?:svg|ico|png|jpe?g|gif|webp|avif|css|m?js|woff2?|ttf|eot)$/i.test(pathname);
 }
 
-export function createDocumentHeaders(incoming: Headers, isDevelopment: boolean, isHttps = true) {
-  const { nonce, contentSecurityPolicy } = createDocumentPolicy(isDevelopment, isHttps);
+export function createDocumentHeaders(incoming: Headers, isDevelopment: boolean, isHttps = true, osmEnabled = false) {
+  const { nonce, contentSecurityPolicy } = createDocumentPolicy(isDevelopment, isHttps, osmEnabled);
   const requestHeaders = new Headers(incoming);
   requestHeaders.set('x-nonce', nonce);
   // Next extracts this nonce before rendering framework scripts and styles.
@@ -36,7 +36,7 @@ export function createDocumentHeaders(incoming: Headers, isDevelopment: boolean,
   return { requestHeaders, responseHeaders };
 }
 
-export function createDocumentPolicy(isDevelopment: boolean, isHttps = true) {
+export function createDocumentPolicy(isDevelopment: boolean, isHttps = true, osmEnabled = false) {
   // 256 bits from Web Crypto, never derived from client-controlled headers.
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
   const directives = [
@@ -44,7 +44,9 @@ export function createDocumentPolicy(isDevelopment: boolean, isHttps = true) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
     "worker-src 'self'",
-    "connect-src 'self'",
+    // Raster refresh uses fetch for cache metadata, not an external <img>.
+    // Apply consistently across app documents: client navigation retains CSP.
+    `connect-src 'self'${osmEnabled ? ' https://tile.openstreetmap.org' : ''}`,
     "img-src 'self'",
     "font-src 'self'",
     "object-src 'none'",

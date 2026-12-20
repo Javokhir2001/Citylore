@@ -19,6 +19,15 @@ const poi = { id: '00000000-0000-4000-8000-000000000001', city_id: city.id, name
 const state = { status: 'ready', city: city.id, catalog: { cities: [city], pois: [poi] }, selected: poi.id,
   detailStatus: 'ready', detail: { ...poi, story: '<Synthetic story>', sources: [{ title: 'Source', url: 'https://example.org/history' }] } };
 
+test('enabled map discloses direct tile privacy before optional location', () => {
+  const html = renderToStaticMarkup(createElement(MapExplorerView, { state, provider:'osm-standard', onCity(){},onSelect(){},onRetry(){},onLocate(){},locationStatus:'idle',map:null }));
+  assert.match(html,/tiles go directly to OpenStreetMap/);
+  assert.match(html,/IP address and viewed area/);
+  assert.match(html,/Locate me shares the area around your location/);
+  assert.match(html,/https:\/\/osmfoundation.org\/wiki\/Privacy_Policy/);
+  assert.doesNotMatch(html,/stays on this page/);
+});
+
 test('accessible map list, city browse and curated detail expose a safe chat deep link', () => {
   assert.equal(typeof MapExplorerView, 'function', 'map explorer view must exist');
   const html = renderToStaticMarkup(createElement(MapExplorerView, { state, onCity() {}, onSelect() {}, onRetry() {}, onLocate() {}, locationStatus: 'idle', map: createElement('div', null, 'Canvas') }));

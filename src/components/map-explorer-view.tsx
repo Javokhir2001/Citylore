@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import type { MapState } from '../lib/map-store';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-sm border border-rule px-4 py-2 text-sm font-medium disabled:opacity-60';
 type Props = {
+  provider?: import('../lib/map-renderer').MapProvider;
   state: MapState; map: ReactNode; locationStatus: 'idle' | 'loading' | 'ready' | 'error';
   onCity: (id: string) => void; onSelect: (id: string) => void; onRetry: () => void; onLocate: () => void;
 };
-export function MapExplorerView({ state, map, locationStatus, onCity, onSelect, onRetry, onLocate }: Props) {
+export function MapExplorerView({ provider = 'disabled', state, map, locationStatus, onCity, onSelect, onRetry, onLocate }: Props) {
   if (state.status === 'signed-out') return <div className="space-y-4"><p>Sign in to browse published places.</p><a className={button} href="/login">Sign in</a></div>;
   if (state.status === 'idle' || state.status === 'loading') return <p role="status" className="text-muted">Loading published places…</p>;
   if (state.status === 'error') return <div className="space-y-4"><p role="status">Places could not be loaded. Please try again.</p><button className={button} onClick={onRetry}>Retry places</button></div>;
@@ -25,6 +26,7 @@ export function MapExplorerView({ state, map, locationStatus, onCity, onSelect, 
     {locationStatus === 'loading' && <p role="status" className="text-sm text-muted min-[1100px]:col-span-2">Finding your location…</p>}
     {locationStatus === 'ready' && <p role="status" className="text-sm text-muted min-[1100px]:col-span-2">Map centered on your location. Published places remain in the selected city.</p>}
     {locationStatus === 'error' && <p role="status" className="text-sm text-muted min-[1100px]:col-span-2">Your location is unavailable. Browse a city instead.</p>}
+    {provider === 'osm-standard' && <p className="text-xs leading-relaxed text-muted min-[1100px]:col-span-2">Map tiles go directly to OpenStreetMap, revealing your IP address and viewed area. Locate me shares the area around your location through tile requests. <a href="https://osmfoundation.org/wiki/Privacy_Policy" className="underline">OSMF privacy policy</a>.</p>}
     {map}
     <div className="min-w-0 space-y-6 min-[1100px]:max-h-[calc(100dvh-170px)] min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain min-[1100px]:pl-2">
       <section id="map-place-list" tabIndex={-1} aria-label="Published places list" className="min-w-0 space-y-3">
@@ -55,6 +57,6 @@ export function MapExplorerView({ state, map, locationStatus, onCity, onSelect, 
         </>}
       </section>
     </div>
-    <details className="text-xs text-muted min-[1100px]:col-span-2"><summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">Map availability and privacy</summary><p className="pb-4 leading-relaxed">Map tiles are disabled until an approved provider is configured. Published markers and the places list still work. Location is optional, stays on this page, and is not sent to the catalog.</p></details>
+    <details className="text-xs text-muted min-[1100px]:col-span-2"><summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">Map availability and privacy</summary><p className="pb-4 leading-relaxed">{provider === 'osm-standard' ? 'Community-funded tiles have no availability guarantee. No offline downloads or prefetching. Location is optional and is not sent to the catalog; centering changes the area requested from OpenStreetMap.' : 'Map tiles are disabled. Published markers and the places list still work. Optional location is not sent to the catalog.'}</p></details>
   </section>;
 }

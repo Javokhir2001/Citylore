@@ -22,9 +22,11 @@ duplicate and oversized query inputs are rejected. Transport and client deadline
 are bounded. Superseded loads/details are aborted and late responses cannot
 replace the current selection. Account changes use a new empty in-memory store.
 
-Location is optional: only **Use my location** invokes one bounded browser
-`getCurrentPosition` request. It changes the local camera, without sending,
-persisting or watching coordinates. The selected-city catalog stays unchanged.
+Location is optional: only **Locate me** invokes one bounded browser
+`getCurrentPosition` request. It changes the camera without persisting or watching
+coordinates or sending them to the catalog. When the OSM basemap is enabled,
+centering changes the tile area requested directly from OSM, revealing that area
+and the visitor's IP address to the tile service. The selected-city catalog stays unchanged.
 Denied/unavailable GPS leaves manual browse available.
 
 ## Stockholm launch catalog
@@ -53,19 +55,15 @@ enable AI, or verify hosted auth/Data API/RLS behavior.
 
 ## Tile-provider approval gate
 
-**No tile provider is selected or enabled by this change.** The resource allowlist
-in `src/lib/map-renderer.ts` is intentionally empty, and `connect-src`/`img-src`
-remain self-only. The live MapLibre canvas displays POI markers on the Quiet
-background without a basemap. The UI says tiles are disabled; it does not invent
-map data. Arbitrary endpoints/style URLs from environment, query or catalog data
-are never accepted.
-
-Enabling tiles requires a separate approved provider decision covering exact
-resource templates/origins, attribution, authorization, costs and location/data
-transmission. Add only those exact resources, a bounded built-in style and the
-corresponding narrow CSP entries together. Do not enable deployment or default
-to public third-party tiles as part of that work. This branch does **not** claim
-live basemap integration acceptance.
+Tiles remain disabled by default. A reviewed `osm-standard` provider now supplies
+the fixed standard OSM raster template, strict coordinate allowlist, persistent
+credit and privacy notice. The server runtime enum `CITYLORE_MAP_PROVIDER` controls
+selection; arbitrary endpoint/style URLs from environment, query or catalog data
+are never accepted. When enabled only `connect-src` gains the exact tile origin;
+image and worker permissions remain self-only. Disabled maps still show catalog
+markers on the Quiet background. See [OSM basemap policy and human acceptance](15-osm-basemap.md)
+for required/recommended policy items, activation/disable semantics and fixture-only
+automation. Implementation is not deployment approval or live delivery acceptance.
 
 ## Build integration
 

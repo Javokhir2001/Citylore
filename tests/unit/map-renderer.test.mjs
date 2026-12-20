@@ -5,6 +5,18 @@ const feature = await import('../../src/lib/map-renderer.ts').catch(error => {
   throw error;
 });
 
+test('OSM enabled renderer uses only viewport raster tiles and maxzoom19', async () => {
+  let options;
+  const library = {setWorkerUrl(){}, Map: class {constructor(value){options=value;} addControl(){} on(){} remove(){}}, NavigationControl: class {}};
+  await feature.mountMap({container:{},city:{longitude:0,latitude:0,default_zoom:13},pois:[],provider:'osm-standard',onSelect(){},onError(){},loadLibrary:async()=>library});
+  assert.deepEqual(options.style.sources, {osm: {type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,minzoom:0,maxzoom:19}});
+  assert.equal(options.maxZoom,19);
+  assert.equal(options.style.layers[1].source,'osm');
+  assert.equal(options.refreshExpiredTiles,true);
+  assert.equal(options.cancelPendingTileRequestsWhileZooming,true);
+  assert.equal(options.transformRequest('https://tile.openstreetmap.org/0/0/0.png').credentials,'same-origin');
+});
+
 test('map initialization failure removes partial markers and the constructed map',async()=>{
  let mapsRemoved=0,markersRemoved=0,created=0;
  const library={setWorkerUrl(){},Map:class{addControl(){}on(){}remove(){mapsRemoved++;}},NavigationControl:class{},

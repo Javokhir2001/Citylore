@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 
 const policyModule = () => import('../../src/server/security-policy.ts');
 
+test('enabled OSM adds exactly one connect origin and no worker or image widening', async () => {
+  const { createDocumentHeaders } = await policyModule();
+  const headers = createDocumentHeaders(new Headers(),false,true,true).responseHeaders;
+  const csp = directives(headers.get('Content-Security-Policy'));
+  assert.deepEqual(csp['connect-src'],["'self'",'https://tile.openstreetmap.org']);
+  assert.deepEqual(csp['img-src'],["'self'"]);
+  assert.deepEqual(csp['worker-src'],["'self'"]);
+  assert.equal(headers.get('Referrer-Policy'),'strict-origin-when-cross-origin');
+});
+
 test('request and response headers share a fresh policy and replace forged nonce headers', async () => {
   const { createDocumentHeaders, staticSecurityHeaders } = await policyModule();
   assert.deepEqual(Object.fromEntries(staticSecurityHeaders.map(({ key, value }) => [key, value])), {
