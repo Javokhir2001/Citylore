@@ -55,3 +55,8 @@ test('map network requests have a bounded deadline', async () => {
   await request;
   assert.equal(store.getSnapshot().status, 'error');
 });
+test('map selection agrees with the preferred Tashkent catalog default',async()=>{
+ const store=feature.createMapStore(async()=>Response.json({cities:[{...city,id:'stockholm'},{...city,id:'tashkent'}],pois:[]}));
+ await store.load();assert.equal(store.getSnapshot().city,'tashkent');
+ await store.load('stockholm');assert.equal(store.getSnapshot().city,'stockholm');
+});

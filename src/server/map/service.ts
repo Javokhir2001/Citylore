@@ -1,3 +1,4 @@
+import { defaultCity } from '../../lib/default-city.ts';
 import { cityIdPattern, poiIdPattern, parseMapCatalog, parseMapDetail } from '../../lib/map-contract.ts';
 
 type MapSession = { client: { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> } };
@@ -17,7 +18,7 @@ export async function mapResponse(request: Request, session: () => Promise<MapSe
     const cities = await context.client.rpc('map_cities', {});
     if (cities.error) return failure('DATA_UNAVAILABLE', 503);
     const catalog = parseMapCatalog({ cities: cities.data, pois: [] });
-    const city = query.get('city') ?? catalog.cities[0]?.id;
+    const city = query.get('city') ?? defaultCity(catalog.cities);
     if (city && !catalog.cities.some(item => item.id === city)) return failure('NOT_FOUND', 404);
     const pois = city ? await context.client.rpc('map_pois', { p_city_id: city }) : { data: [], error: null };
     if (pois.error) return failure('DATA_UNAVAILABLE', 503);

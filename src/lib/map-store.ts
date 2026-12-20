@@ -1,3 +1,4 @@
+import { defaultCity } from './default-city.ts';
 import { cityIdPattern, poiIdPattern, parseMapCatalog, parseMapDetail } from './map-contract.ts';
 import type { MapCatalog, MapDetail } from './map-contract.ts';
 export type MapState = {
@@ -32,7 +33,7 @@ export function createMapStore(fetcher: typeof fetch = fetch, timeoutMs = 12000)
     try {
       const catalog = parseMapCatalog(await request('/api/map' + (city ? '?city=' + encodeURIComponent(city) : ''), controller));
       if (generation !== epoch) return;
-      update({ status: 'ready', catalog, city: city ?? catalog.cities[0]?.id ?? null });
+      update({ status: 'ready', catalog, city: city ?? defaultCity(catalog.cities) ?? null });
     } catch (error) {
       if (generation !== epoch) return;
       update({ status: error instanceof Error && error.message === 'UNAUTHENTICATED' ? 'signed-out' : 'error' });

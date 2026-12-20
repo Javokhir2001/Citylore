@@ -4,8 +4,8 @@ import { databaseSuite } from '../helpers/database.mjs';
 const withDatabase=databaseSuite({seedCatalog:true});
 
 import {chatRequest} from '../../src/server/chat/api.ts';
-for(const failure of [false,true])test(`real database + chat request + stream ${failure?'failure/refund':'success/replay'}`,async()=>withDatabase(async c=>{
- await conversation(c);await c.query('RESET ROLE');await c.query('UPDATE app.ai_runtime_config SET disabled=false');await c.query('SET LOCAL ROLE service_role');
+for(const general of [false,true])for(const failure of [false,true])test(`real database + ${general?'city guide':'POI'} chat request + stream ${failure?'failure/refund':'success/replay'}`,async()=>withDatabase(async c=>{
+ await owner(c);await c.query('SELECT public.create_chat_conversation($1,$2,$3)',['owner-a',general?null:poi,conv]);await c.query('RESET ROLE');await c.query('UPDATE app.ai_runtime_config SET disabled=false');await c.query('SET LOCAL ROLE service_role');
  let invocations=0;
  const rpc=async(name,args)=>{
   const sql={admit_chat_turn:'SELECT public.admit_chat_turn($1,$2,$3,$4,$5) AS data',finalize_ai_operation:'SELECT * FROM public.finalize_ai_operation($1,$2,$3::jsonb)',refund_ai_operation:'SELECT * FROM public.refund_ai_operation($1)',chat_operation:'SELECT public.chat_operation($1,$2) AS data'}[name];
@@ -122,3 +122,23 @@ test('chat admission defaults disabled then atomically charges once and reserves
     assert.equal((await c.query("SELECT count(*)::int n FROM public.messages WHERE role='user'")).rows[0].n,1);
   });
 });
+// General city-guide conversations use the same ownership, debit and recovery path.
+test('city guide admits without a POI, finalizes and replays with one charge',async()=>withDatabase(async c=>{
+ await owner(c);
+ const created=(await c.query('SELECT public.create_chat_conversation($1,$2,$3)',['owner-a',null,conv])).rows[0].create_chat_conversation;
+ assert.equal(created.poi_id,null);
+ assert.equal(created.title,'Tashkent city guide');
+ await c.query('RESET ROLE');await c.query('UPDATE app.ai_runtime_config SET disabled=false');await c.query('SET LOCAL ROLE service_role');
+ const first=(await admit(c)).rows[0].admit_chat_turn;
+ assert.equal(first.context.poi,null);assert.equal(first.context.city,'Tashkent');
+ await c.query('SELECT * FROM public.finalize_ai_operation($1,$2,$3::jsonb)',[first.operation_id,'succeeded',JSON.stringify({conversation_id:conv,content:'What would you like to explore in Tashkent?'})]);
+ assert.equal((await admit(c)).rows[0].admit_chat_turn.replay,true);
+ const history=(await c.query('SELECT public.chat_history($1,$2)',['owner-a',conv])).rows[0].chat_history;
+ assert.equal(history.messages.length,2);
+ assert.ok(history.messages[1].sources.some(source=>source.url==='https://uzbekistan.travel/en/o/sqvare-of-amir-temur/'));
+ await c.query('SAVEPOINT foreign_owner');
+ await assert.rejects(c.query('SELECT public.create_chat_conversation($1,$2,$3)',['owner-b',null,conv]),/CONVERSATION_NOT_FOUND/);
+ await c.query('ROLLBACK TO SAVEPOINT foreign_owner');
+ await c.query('RESET ROLE');assert.equal((await c.query('SELECT credit_balance FROM public.profiles')).rows[0].credit_balance,19);
+ assert.equal((await c.query('SELECT reserved_units FROM app.provider_budget')).rows[0].reserved_units,1);
+}));

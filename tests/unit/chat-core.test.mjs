@@ -16,3 +16,9 @@ test('grounding has hard byte budgets and treats catalog/history as untrusted da
   assert.match(result.system,/do not invent/i);
   assert.equal(result.messages.at(-1).content[0].text,'Question');
 });
+test('city-guide prompt works without a POI and limits claims to curated city data',()=>{
+ const result=assembleChatContext({question:'Help me plan a walk',poi:null,city:'Tashkent',guide:[{name:'Square',story:'Published city story'}],history:[]});
+ assert.match(result.system,/city guide/i);assert.match(result.system,/do not invent/i);
+ assert.match(JSON.stringify(result.messages),/Tashkent/);assert.match(JSON.stringify(result.messages),/Published city story/);
+ assert.match(result.system,/opening hours|live/i);
+});
