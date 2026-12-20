@@ -1,10 +1,12 @@
 # Interactive map slice
 
-`/map` uses the authenticated same-origin `/api/map` and `/api/map/place`
-endpoints. The browser never receives a backend token. Reads are private/no-store
-and never write session cookies. SQL RPCs are invoker-only and available only to
-`authenticated`; published POIs also require an active city, including direct
-reads and the existing nearby RPC. Stockholm's six-place launch catalog is
+`/map` uses the public, read-only same-origin `/api/map` and `/api/map/place`
+endpoints. The BFF uses only the publishable key with a fresh anonymous SDK client,
+never a service-role proxy or a browser identity. Reads are private/no-store and
+never write session cookies. The three bounded map SQL RPCs are invoker-only and
+available to `anon` and `authenticated`. Both roles see only published POIs in
+active cities; the existing nearby RPC remains authenticated-only. Public column
+grants exclude drafts and operational/private content. See [public discovery](17-public-discovery.md). Stockholm's six-place launch catalog is
 defined in `migrations/20261219180000_seed_stockholm_catalog.sql`.
 
 ## Browse and privacy

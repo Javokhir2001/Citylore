@@ -13,7 +13,7 @@ export default function MapPage() {
       ) : (
         <><h1 className="mb-4 text-xl font-medium tracking-tight">Explore</h1><ConnectionState title="Map connection pending">
           No map tiles, locations or POIs are loaded in this preview. The live map will
-          use authenticated catalog reads; this screen does not request your location.
+          use public, read-only published catalog data; this screen does not request your location.
         </ConnectionState></>
       )}
     </section>

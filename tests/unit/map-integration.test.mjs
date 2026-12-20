@@ -23,11 +23,11 @@ try {
   ({ AccountContext } = require(new URL('lib/hooks/use-account.js', root).pathname));
 } catch (error) { if (error.code !== 'ENOENT') throw error; }
 
-test('map integration gates catalog and geolocation behind verified account state', () => {
+test('map integration starts public catalog loading regardless of account readiness', () => {
   assert.equal(typeof MapExplorer, 'function', 'map explorer integration must exist');
   const render = status => renderToStaticMarkup(createElement(AccountContext.Provider, { value: { status, account: null } }, createElement(MapExplorer)));
-  assert.match(render('signed-out'), /Sign in to browse published places/);
-  assert.match(render('unconfigured'), /place catalog is not connected/);
+  assert.match(render('signed-out'), /Loading published places/);
+  assert.match(render('unconfigured'), /Loading published places/);
   assert.doesNotMatch(render('signed-out'), /Use my location|<canvas/);
-  assert.match(render('loading'), /Checking access/);
+  assert.match(render('loading'), /Loading published places/);
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Read-only hosted smoke: proves runtime configuration reaches server pages and
-// that same-origin API routes reject an unauthenticated request. It does not
+// that the published map is public while the private session API stays gated. It does not
 // create users, send email, exercise managed auth, read private data, or use AI.
 
 const failures = [];
@@ -67,7 +67,7 @@ try {
 try {
   const pages = [
     ['/', 'CityLore AI'],
-    ['/map', 'Checking access to places…'],
+    ['/map', 'Loading published places…'],
     ['/chat', 'Checking your account…'],
     ['/profile', 'Loading your account…'],
     ['/login', 'Checking your session…'],
@@ -77,7 +77,7 @@ try {
     requirePage(path, text, response, expected);
   }
 
-  for (const path of ['/api/session', '/api/map']) {
+  for (const path of ['/api/session']) {
     const { response, text } = await get(origin, path);
     let code;
     try {
@@ -90,6 +90,13 @@ try {
       fail(`${path}: expected unauthenticated gate (401 UNAUTHENTICATED), received ${response.status} ${code ?? 'unknown'}`);
     }
   }
+  const publicMap = await get(origin, '/api/map');
+  try {
+    const catalog = JSON.parse(publicMap.text);
+    if (publicMap.response.status !== 200 || !Array.isArray(catalog.cities) ||
+        !Array.isArray(catalog.pois) || catalog.cities.length > 20 || catalog.pois.length > 100 ||
+        publicMap.response.headers.has('set-cookie')) fail('/api/map: public read-only catalog is unavailable');
+  } catch { fail('/api/map: public catalog was not JSON'); }
 } catch {
   fail('Hosted preview request failed or timed out');
 }
@@ -100,5 +107,5 @@ if (failures.length) {
 }
 
 console.log('Runtime configuration is visible on map, chat, profile and sign-in pages.');
-console.log('Same-origin session and map API routes reject requests without authentication.');
-console.log('Hosted smoke is read-only; managed sign-in and catalog reads still require a real preview session.');
+console.log('Public map catalog is readable without authentication; private session remains gated.');
+console.log('Hosted smoke is read-only; managed sign-in and private reads require a real preview session.');

@@ -187,7 +187,7 @@ node scripts/ci/smoke-preview.mjs \
 ```
 
 The smoke requires configured map/chat/profile/sign-in server states and expects
-`401 UNAUTHENTICATED` from unauthenticated same-origin session and map APIs.
+`401 UNAUTHENTICATED` from the private session API and a bounded `200` catalog from the public map API, with no session cookies written.
 It does not create an account or prove managed auth/Data API/RLS behavior. With
 a real preview session, separately verify cookie attributes, email OTP, password
 endpoint refusal, JWT identity, catalog reads and cross-user RLS. These runtime

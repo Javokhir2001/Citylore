@@ -74,6 +74,14 @@ try {
   const reader = testDatabase();
   try {
     await reader.connect();
+    await reader.query('SET ROLE anon');
+    assert.equal((await reader.query("SELECT * FROM public.map_pois('test-city')")).rowCount,3);
+    assert.equal((await reader.query("SELECT * FROM public.map_pois('inactive-city')")).rowCount,0);
+    for (const sql of ['SELECT story_draft FROM public.pois','SELECT * FROM public.profiles',
+      'SELECT * FROM public.credit_entries','SELECT * FROM public.conversations','SELECT * FROM public.messages',
+      'SELECT * FROM public.ensure_profile()',"UPDATE public.pois SET name='forged'"]) {
+      await assert.rejects(reader.query(sql), error => error.code === '42501');
+    }
     await reader.query('SET ROLE authenticated');
     const result = await reader.query('SELECT name FROM public.nearby_pois(41.3,69.24,1000,20)');
     assert.deepEqual(result.rows, [{ name: 'Center' }, { name: 'Nearby' }]);

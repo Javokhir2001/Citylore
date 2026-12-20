@@ -17,14 +17,14 @@ test('catalog schema preserves the approved city, content, status and version mo
   });
 });
 
-test('anonymous access is deferred: catalog SELECT and nearby RPC are denied', async () => {
+test('anonymous published-column reads are enabled but nearby RPC stays private', async () => {
   await withCatalog(async (client) => {
     const privileges = await client.query(`SELECT
       has_any_column_privilege('anon','public.pois','SELECT') AS catalog_read,
       has_function_privilege('anon','public.nearby_pois(double precision,double precision,integer,integer)','EXECUTE') AS nearby_execute`);
-    assert.deepEqual(privileges.rows[0], { catalog_read: false, nearby_execute: false });
+    assert.deepEqual(privileges.rows[0], { catalog_read: true, nearby_execute: false });
     await client.query('SET LOCAL ROLE anon');
-    await assert.rejects(client.query('SELECT id FROM public.pois'), (error) => error.code === '42501');
+    assert.ok((await client.query('SELECT id FROM public.pois')).rowCount > 0);
   });
 });
 

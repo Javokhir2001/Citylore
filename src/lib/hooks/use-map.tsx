@@ -7,7 +7,7 @@ export function useMapCatalog(identity: string | null) {
   const store = useMemo(() => createMapStore(), [identity]);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   useEffect(() => {
-    if (identity) void store.load();
+    void store.load();
     return () => store.clear();
   }, [identity, store]);
   return { state, load: store.load, select: store.select };

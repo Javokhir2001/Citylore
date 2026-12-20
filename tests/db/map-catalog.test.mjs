@@ -27,7 +27,7 @@ test('map RPCs are invoker-only, bounded, authenticated and active-city publishe
     assert.equal((await client.query("SELECT * FROM public.map_poi_detail('00000000-0000-4000-8000-000000000004')")).rows.length, 0);
     await client.query('RESET ROLE');
     for (const name of ['map_cities()', 'map_pois(text)', 'map_poi_detail(uuid)']) {
-      assert.equal((await client.query('SELECT has_function_privilege($1,$2,$3) AS allowed', ['anon', 'public.' + name, 'EXECUTE'])).rows[0].allowed, false);
+      assert.equal((await client.query('SELECT has_function_privilege($1,$2,$3) AS allowed', ['anon', 'public.' + name, 'EXECUTE'])).rows[0].allowed, true);
     }
   });
 });

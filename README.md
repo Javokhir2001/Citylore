@@ -17,14 +17,14 @@ routes validate managed sessions, bootstrap the signed-in user's profile and rea
 their ledger and the published catalog through a user JWT. Without configuration,
 the application stays an explicitly disconnected preview; it never substitutes
 fake users, balances or places. The [interactive map slice](docs/13-interactive-map.md)
-adds authenticated city/POI browsing, interactive pan/zoom and selectable markers,
+adds public read-only published city/POI browsing, interactive pan/zoom and selectable markers,
 curated place details and chat deep links. Basemap tiles remain disabled pending
 provider approval; browser/WebGL and hosted integration acceptance remain open.
 The [grounded chat slice](docs/14-grounded-chat.md) adds POI-bound conversations,
 durable streaming-result recovery, atomic credits and provider-budget admission.
 Hosted inference stays disabled pending explicit model/integration/spend approval;
 local provider fixtures are not live AI evidence.
-Catalog reads require authentication; anonymous browsing remains out of scope.
+Published map browsing is available without signing in. Chat is the sign-in boundary; a sourced static sample and a validated local return path preserve selected-place intent. Personal APIs remain authenticated. See [public discovery and starter-credit terms](docs/17-public-discovery.md).
 
 The shell uses Tailwind utilities for layout, typography, responsive behavior and
 interaction states. `globals.css` contains theme tokens, the shared `compact`
