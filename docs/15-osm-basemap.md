@@ -45,11 +45,12 @@ The operator must re-check the official policy before activation and periodicall
 - Runtime enum selection permits disabling without source edits. Switching to a
   different provider still needs reviewed source and policy changes; arbitrary
   endpoints are intentionally not supported.
-- OSM recommends publishing a contact email. No operator email has been supplied,
-  so none is invented here. Public project contact is
-  <https://github.com/Javokhir2001/Citylore/issues>; the owner should select an
-  appropriate public operational contact before launch. Issues are not presented
-  as equivalent to the recommended email.
+- OSM recommends publishing a contact email. The owner approved
+  <mailto:javokhirshoyusupov@gmail.com> as the public operational contact; the map's
+  persistent attribution/help row displays the exact address as a “Map support”
+  mailto link. Project issues remain at
+  <https://github.com/Javokhir2001/Citylore/issues>. This contact decision does not
+  activate the provider or authorize deployment.
 - Browsers negotiate HTTP/2 or HTTP/3 where the provider supports them; confirm
   the actual deployed connection during human acceptance.
 

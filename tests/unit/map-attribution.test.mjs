@@ -20,5 +20,6 @@ test('OSM attribution is a persistent copyright link, not a compact disclosure',
   assert.match(html,/href="https:\/\/www.openstreetmap.org\/copyright"/);
   assert.match(html,/© OpenStreetMap contributors/);
   assert.match(html,/href="https:\/\/www.openstreetmap.org\/fixthemap"/);
+  assert.match(html,/<a\b[^>]*class="[^"]*min-h-11[^"]*"[^>]*href="mailto:javokhirshoyusupov@gmail\.com"[^>]*>Map support: javokhirshoyusupov@gmail\.com<\/a>/);
   assert.doesNotMatch(html,/<details|hidden|compact|target=/);
 });
