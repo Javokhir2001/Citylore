@@ -33,13 +33,13 @@ export default function Layout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <AccountProvider configured={configured}>
-          <div className="mx-auto flex min-h-svh max-w-[1120px] flex-col px-12 compact:px-7">
-            <header className="flex min-h-[90px] items-center justify-between gap-4">
+          <div className="mx-auto flex min-h-svh max-w-[1600px] flex-col px-6 compact:px-4 has-[[data-immersive=chat]]:h-dvh [&:has([data-immersive])>footer]:hidden">
+            <header className="flex min-h-16 shrink-0 items-center justify-between gap-4">
               <Brand />
               <Navigation />
               <AccountControl />
             </header>
-            <main id="main" className="flex flex-1 flex-col pt-9 pb-8">
+            <main id="main" className="flex min-h-0 flex-1 flex-col pt-4 pb-6 has-[[data-immersive=chat]]:pt-2 has-[[data-immersive=chat]]:pb-4 compact:has-[[data-immersive]]:pb-[calc(92px+env(safe-area-inset-bottom))]">
               {children}
             </main>
             <footer

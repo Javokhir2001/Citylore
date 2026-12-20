@@ -2,7 +2,8 @@
 
 ## Implemented boundary
 
-The `/chat` page supports POI-bound conversations, latest-100-message history,
+The `/chat` page opens a Tashkent city-guide conversation without requiring a
+selected place. It also supports optional POI-bound conversations, latest-100-message history,
 streaming provisional answers, and owner-only operation recovery. The map links
 with `/chat?poi=<uuid>`; saved conversations use `/chat?conversation=<uuid>`.
 The latest 30 conversations appear in the sidebar. These are bounded windows,
@@ -19,8 +20,17 @@ local tests use synthetic managed-auth/provider fixtures and real PostgreSQL.
 ## API and durable state
 
 - `GET /api/conversations`: latest 30 owned conversations.
-- `POST /api/conversations`: `{id, poi_id}` creates an owned conversation
-  idempotently; only a published place in an active city can be selected.
+- `POST /api/conversations`: `{id, poi_id?}` creates an owned conversation
+  idempotently. Omitted or null `poi_id` starts a Tashkent city guide; an explicit
+  POI must be published in an active city. Reusing the ID with a different owner
+  or POI scope is rejected. Bare `/chat` reuses the first no-POI guide from the
+  latest 30 owned conversations (backend newest-first order), creating only when
+  that fetched window has no guide. It canonically navigates before enabling the
+  composer, without charging credits. Explicit conversation URLs take priority;
+  POI deep links retain place-bound creation. **New conversation** deliberately
+  creates a fresh guide via `/chat?new=1`, then navigates to its canonical URL.
+  This client reuse is not API creation rate limiting or a cross-tab uniqueness
+  guarantee; concurrent first visits may still create distinct conversations.
 - `GET /api/conversations/history?conversation=<uuid>`: latest 100 messages,
   frozen curated source references and the current pending idempotency key.
 - `POST /api/chat`: `{conversation_id, key, question}`. Keys are 16–100 ASCII
@@ -36,10 +46,16 @@ The POST response is newline-delimited JSON with `op`, `token`, `done`,
 not merely the last provider token. Provisional text is marked unsaved and is
 not treated as durable history after interruption. Tokens render as plain text.
 Reference links are validated HTTPS URLs and labeled curated references for the
-place, not model-verified per-claim citations.
+place or city guide, not model-verified per-claim citations.
 
 Admission serializes on the existing subject lock and binds the conversation,
-question, published POI/version, bounded facts/history and source snapshot.
+question, optional published POI/version, bounded facts/history and source snapshot.
+General-guide turns snapshot up to four published Tashkent stories and ten
+references from an active city. Planning and orientation do not require a POI;
+place-specific facts must come from the supplied catalog. Current opening hours,
+prices, accessibility and live conditions are not verified by this service.
+City guides currently start in Tashkent; other cities remain map-browsable and
+can be discussed through their POI context. General city switching is not exposed.
 The wallet debit, one provider-budget unit and durable user message commit in
 one transaction. A rejected budget admission rolls back all three, rather than
 leaving a debit needing compensation. Replays neither debit nor reserve nor
@@ -111,3 +127,18 @@ boundary without the planned AI SDK wrapper, making retries and Converse event
 completion explicit. It uses the standard SDK credential chain; credentials and
 raw provider errors never go to the browser. Per-call CloudWatch dashboards and
 alarms remain an operational prerequisite, not resources created by this code.
+## Explore and conversation surfaces
+
+Map and chat use compact operational headings rather than marketing heroes.
+Chat has an independently scrolling transcript, a persistent composer, distinct
+speaker treatments and a compact conversation-history disclosure on mobile.
+Privacy/credit details and map availability are progressively disclosed; disabled
+or unconfigured integrations retain honest states rather than fabricated results.
+The Quiet brand mark, icon sprite and colored-house master assets are reused.
+
+The map explicitly prefers `tashkent` when available, independently of catalog
+ordering; explicit city choices win, with the first available city as fallback.
+The additive Tashkent seed includes Amir Temur Square. Its original summary and
+square-level map center (not an entrance) come from the official tourism page:
+https://uzbekistan.travel/en/o/sqvare-of-amir-temur/ . Stockholm is retained.
+No basemap provider or live inference is activated by this redesign.

@@ -22,3 +22,16 @@ test('chat renders persisted text safely and labels provisional output',()=>{
  const html=renderToStaticMarkup(createElement(ChatView,{title:'Place',messages:[{id:'m',role:'assistant',content:'<script>evil()</script>',sources:[{url:'javascript:alert(1)',title:'Bad'},{url:'https://example.org/fact',title:'Source'}]}],partial:'Still arriving',state:'sending'}));
  assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script|javascript:/);assert.match(html,/Not saved yet/);assert.match(html,/https:\/\/example.org\/fact/);
 });
+test('empty conversation is a quiet city-guide welcome, not a POI instruction wall',()=>{
+ const html=renderToStaticMarkup(createElement(ChatView,{title:'Tashkent city guide',messages:[],partial:'',state:'idle'}));
+ assert.doesNotMatch(html,/Ask about this place|Answers use its published/);
+ assert.match(html,/Where shall we go/);assert.match(html,/houses.svg/);
+});
+test('messages have distinct speaker alignment and conversation log semantics',()=>{
+ const html=renderToStaticMarkup(createElement(ChatView,{title:'Tashkent city guide',messages:[{id:'u',role:'user',content:'A walk?'},{id:'a',role:'assistant',content:'What interests you?'}],partial:'',state:'idle'}));
+ assert.match(html,/role="log"/);assert.match(html,/ml-auto/);assert.match(html,/rounded-2xl/);
+});
+test('composer placeholder uses full-opacity muted text instead of default half-ink contrast',async()=>{
+ const panel=await readFile(new URL('../../src/components/chat-panel.tsx',import.meta.url),'utf8');
+ assert.match(panel,/placeholder:text-muted/);assert.match(panel,/placeholder:opacity-100/);
+});

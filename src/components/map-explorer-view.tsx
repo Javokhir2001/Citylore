@@ -11,26 +11,25 @@ export function MapExplorerView({ state, map, locationStatus, onCity, onSelect, 
   if (state.status === 'error') return <div className="space-y-4"><p role="status">Places could not be loaded. Please try again.</p><button className={button} onClick={onRetry}>Retry places</button></div>;
   const { catalog, detail } = state;
   if (!catalog?.cities.length) return <div className="space-y-4"><p>No published cities are available yet.</p><button className={button} onClick={onRetry}>Refresh places</button></div>;
-  return <section aria-label="Explore published places" className="space-y-6 text-ink">
-    <div className="flex flex-wrap items-end gap-4">
-      <div className="flex min-w-0 flex-col gap-2">
-        <label htmlFor="map-city" className="text-sm font-medium">Browse a city</label>
-        <select id="map-city" className="min-h-11 max-w-full rounded-sm border border-rule bg-paper px-3 text-sm" value={state.city ?? ''} onChange={event => onCity(event.target.value)}>
-          {catalog.cities.map(city => <option key={city.id} value={city.id}>{city.name}</option>)}
+  return <section aria-label="Explore published places" className="grid min-w-0 gap-4 text-ink min-[1100px]:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="flex flex-wrap items-center justify-between gap-3 min-[1100px]:col-span-2">
+      <h1 className="text-xl font-medium tracking-tight">Explore</h1>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <label htmlFor="map-city" className="sr-only">Browse a city</label>
+        <select id="map-city" className="min-h-11 min-w-0 max-w-[180px] rounded-sm border border-rule bg-paper px-3 text-sm compact:max-w-[150px]" value={state.city??''} onChange={event=>onCity(event.target.value)}>
+          {catalog.cities.map(city=><option key={city.id} value={city.id}>{city.name}</option>)}
         </select>
+        <button className={button} onClick={onLocate} disabled={locationStatus==='loading'}>Locate me</button>
       </div>
-      <button className={button} onClick={onLocate} disabled={locationStatus === 'loading'}>Use my location</button>
     </div>
-    <p className="text-sm leading-relaxed text-muted">Map tiles are disabled until an approved provider is configured. You can pan, zoom and select published markers, or browse the same places in the list. Location is optional and stays in this page; it is not sent to the catalog.</p>
-    {locationStatus === 'loading' && <p role="status" className="text-sm text-muted">Finding your location…</p>}
-    {locationStatus === 'ready' && <p role="status" className="text-sm text-muted">Map centered on your location. Published places remain in the selected city.</p>}
-    {locationStatus === 'error' && <p role="status" className="text-sm text-muted">Your location is unavailable. Browse a city instead.</p>}
+    {locationStatus === 'loading' && <p role="status" className="text-sm text-muted min-[1100px]:col-span-2">Finding your location…</p>}
+    {locationStatus === 'ready' && <p role="status" className="text-sm text-muted min-[1100px]:col-span-2">Map centered on your location. Published places remain in the selected city.</p>}
+    {locationStatus === 'error' && <p role="status" className="text-sm text-muted min-[1100px]:col-span-2">Your location is unavailable. Browse a city instead.</p>}
     {map}
-    <div className="grid gap-8 min-[900px]:grid-cols-2">
+    <div className="min-w-0 space-y-6 min-[1100px]:max-h-[calc(100dvh-170px)] min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain min-[1100px]:pl-2">
       <section id="map-place-list" tabIndex={-1} aria-label="Published places list" className="min-w-0 space-y-3">
-        <h2 className="text-xl font-medium">Published places</h2>
+        <h2 className="text-sm font-medium">Places to discover</h2>
         {!catalog.pois.length ? <p className="text-muted">No published places in this city yet.</p> : <>
-          <p className="text-sm text-muted">Showing up to 100 places in this city.</p>
           <ol className="divide-y divide-rule border-y border-rule">
             {catalog.pois.map((poi, index) => <li key={poi.id} className="py-2">
               <button type="button" aria-pressed={state.selected === poi.id} onClick={() => onSelect(poi.id)} className="min-h-11 w-full space-y-1 rounded-sm p-3 text-left aria-pressed:bg-surface aria-pressed:font-semibold">
@@ -56,5 +55,6 @@ export function MapExplorerView({ state, map, locationStatus, onCity, onSelect, 
         </>}
       </section>
     </div>
+    <details className="text-xs text-muted min-[1100px]:col-span-2"><summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">Map availability and privacy</summary><p className="pb-4 leading-relaxed">Map tiles are disabled until an approved provider is configured. Published markers and the places list still work. Location is optional, stays on this page, and is not sent to the catalog.</p></details>
   </section>;
 }

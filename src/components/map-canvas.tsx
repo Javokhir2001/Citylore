@@ -30,9 +30,9 @@ export function MapCanvas({ city, pois, onSelect, mapHandle, onLocationStatus }:
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; location?.cancel(); mapHandle.current = null; instance?.remove(); };
   }, [city, pois, onSelect, mapHandle, onLocationStatus]);
-  return <div className="space-y-3">
-    <a href="#map-place-list" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Skip interactive map to places list</a>
-    <div ref={container} role="region" aria-label={`Interactive map of ${city.name}. Use arrow keys to pan, plus and minus to zoom.`} className="citylore-map relative h-[360px] w-full border border-rule bg-surface compact:h-[300px]" />
+  return <div className="relative min-w-0">
+    <a href="#map-place-list" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-10 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-paper focus:px-3 focus:text-sm focus:underline">Skip interactive map to places list</a>
+    <div ref={container} role="region" aria-label={`Interactive map of ${city.name}. Use arrow keys to pan, plus and minus to zoom.`} className="citylore-map relative h-[calc(100dvh-170px)] min-h-[420px] w-full rounded-2xl border border-rule bg-surface compact:h-[58dvh] compact:min-h-[340px]" />
     {!ready && !failed && <p role="status" className="text-sm text-muted">Loading interactive map…</p>}
     {failed && <p role="status" className="text-sm text-muted">The interactive map is unavailable. Use the published places list below.</p>}
   </div>;

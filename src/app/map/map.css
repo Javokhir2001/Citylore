@@ -9,17 +9,17 @@
   height: 44px;
 }
 /* Do not require data: image allowances for the library's zoom icons. */
-.citylore-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
-.citylore-map .maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+.citylore-map .maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
+.citylore-map .maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
   background-image: none;
   color: var(--ink);
   font-size: 24px;
   line-height: 44px;
 }
-.citylore-map .maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before {
+.citylore-map .maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before {
   content: '+';
 }
-.citylore-map .maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before {
+.citylore-map .maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before {
   content: '−';
 }
 .citylore-map .maplibregl-canvas:focus-visible,

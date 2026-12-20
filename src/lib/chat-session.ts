@@ -1,14 +1,20 @@
-// Keep creation and canonical navigation together so callers cannot enable a
+// Keep selection and canonical navigation together so callers cannot enable a
 // composer while the server still identifies the session by its original POI.
 export async function initializeChatSession<T>(
   initialConversation:string|undefined,
   create:()=>Promise<string>,
   navigate:(url:string)=>void,
   load:(id:string)=>Promise<T>,
+  options:{recent?:{id:string;poi_id:string|null}[];poiId?:string;fresh?:boolean;signal?:AbortSignal}={},
 ):Promise<T|null>{
+  options.signal?.throwIfAborted();
   let id=initialConversation;
   if(!id){
-    id=await create();
+    // The owned recent list is already ordered by the backend: newest first.
+    const guide=!options.poiId&&!options.fresh
+      ?options.recent?.find(conversation=>conversation.poi_id===null):undefined;
+    id=guide?.id??await create();
+    options.signal?.throwIfAborted();
     if(!id)throw Error('BACKEND_UNAVAILABLE');
     navigate('/chat?conversation='+encodeURIComponent(id));
     return null;

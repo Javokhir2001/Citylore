@@ -27,8 +27,10 @@ test('accessible map list, city browse and curated detail expose a safe chat dee
   assert.match(html, /aria-pressed="true"/);
   assert.match(html, /Ask about this place/);
   assert.match(html, new RegExp('href="/chat\\?poi=' + poi.id + '"'));
-  assert.match(html, /Use my location/);
-  assert.match(html, /Map tiles are disabled/);
+  assert.match(html, /Locate me/);
+  assert.match(html, /Map availability and privacy/);
+  assert.match(html, /<details/);
+  assert.match(html, /<h1[^>]*>Explore/);
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /&lt;Synthetic story&gt;/);
   assert.match(html, /rel="noreferrer noopener"/);

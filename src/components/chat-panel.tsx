@@ -6,18 +6,18 @@ import { readChatStream, recoverChatOperation } from '../lib/chat-client';
 import { initializeChatSession, recoverPendingChatTurn } from '../lib/chat-session';
 import { ChatView, type ChatMessage } from './chat-view';
 const button='min-h-11 rounded-sm border border-rule px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
-type Conversation={id:string;title:string;poi_id:string};
+type Conversation={id:string;title:string;poi_id:string|null};
 type History={conversation:Conversation;messages:ChatMessage[];pending_key?:string|null};
 const errors:Record<string,string>={AI_DISABLED:'AI storytelling is not enabled yet. Your credits have not been charged.',INSUFFICIENT_CREDITS:'You do not have enough credits for another answer.',RATE_LIMITED:'Please wait before asking another question.',PROVIDER_BUDGET_EXHAUSTED:'Today’s storytelling allowance is used up. Your credits have not been charged.',POI_NOT_FOUND:'This place is no longer published.',CONVERSATION_NOT_FOUND:'This conversation is unavailable.',UNAUTHENTICATED:'Your session ended. Sign in again.',ACCOUNT_DELETING:'This account is being deleted.',TURN_PENDING:'Another answer is still being processed. Check its status before sending again.'};
-export function ChatPanel({poiId,conversationId}:{poiId?:string;conversationId?:string}){
+export function ChatPanel({poiId,conversationId,fresh=false}:{poiId?:string;conversationId?:string;fresh?:boolean}){
   const account=useAccount();
   if(account.status==='loading')return <p role="status" className="text-muted">Checking your account…</p>;
   if(account.status==='unconfigured')return <section className="space-y-3"><h2 className="text-xl font-medium">Storytelling is not connected</h2><p className="text-muted">No messages are sent and no credits are charged.</p></section>;
-  if(account.status!=='signed-in')return <div className="space-y-4"><p className="text-muted">Sign in to ask about a place and save your conversation.</p><a className={`${button} inline-flex items-center`} href="/login">Sign in</a></div>;
+  if(account.status!=='signed-in')return <div className="space-y-4"><p className="text-muted">Sign in to meet your city guide and save your conversations.</p><a className={`${button} inline-flex items-center`} href="/login">Sign in</a></div>;
   if(!account.account?.profile)return <p className="text-muted">Complete <a href="/profile" className="underline">account setup</a> before starting a conversation.</p>;
-  return <SessionChat key={`${account.account.user.id}:${conversationId??''}:${poiId??''}`} owner={account.account.user.id} balance={account.account.profile.credit_balance} refresh={account.refresh} {...(poiId?{poiId}:{})} {...(conversationId?{initialConversation:conversationId}:{})}/>;
+  return <SessionChat key={`${account.account.user.id}:${conversationId??''}:${poiId??''}:${fresh}`} owner={account.account.user.id} balance={account.account.profile.credit_balance} refresh={account.refresh} fresh={fresh} {...(poiId?{poiId}:{})} {...(conversationId?{initialConversation:conversationId}:{})}/>;
 }
-function SessionChat({owner,balance,refresh,poiId,initialConversation}:{owner:string;balance:number;refresh:()=>Promise<boolean>;poiId?:string;initialConversation?:string}){
+function SessionChat({owner,balance,refresh,poiId,initialConversation,fresh}:{owner:string;balance:number;refresh:()=>Promise<boolean>;poiId?:string;initialConversation?:string;fresh:boolean}){
   const [history,setHistory]=useState<History|null>(null);
   const [recent,setRecent]=useState<Conversation[]>([]);
   const [question,setQuestion]=useState('');
@@ -77,12 +77,14 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation}:{owner:st
       try{
         const list=await json('/api/conversations',controller.signal);
         if(Array.isArray(list))setRecent(list);
-        if(initialConversation||poiId){
+        {
           const loaded=await initializeChatSession(initialConversation,async()=>{
             newId.current??=crypto.randomUUID();
             const created=await json('/api/conversations',controller.signal,{id:newId.current,poi_id:poiId});
             return created.id;
-          },url=>window.location.replace(url),id=>load(id,controller.signal));
+          },url=>window.location.replace(url),id=>load(id,controller.signal),{
+            recent:Array.isArray(list)?list:[],fresh,signal:controller.signal,...(poiId?{poiId}:{}),
+          });
           // A full canonical navigation supplies fresh server props. Do not
           // enable a composer in the old POI-keyed session while it is pending.
           if(!loaded)return;
@@ -128,29 +130,43 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation}:{owner:st
       if(!controller.signal.aborted)await recover(history.conversation.id,key,controller.signal);
     }
   }
-  return <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_220px]">
-    <div className="min-w-0 max-w-[760px] space-y-6">
-      {state==='loading'&&<p role="status" className="text-muted">Loading your conversations…</p>}
-      {history?<ChatView title={history.conversation.title} messages={history.messages} partial={partial} state={state}/>:state!=='loading'&&<p className="text-muted">Choose a place on the <a href="/map" className="underline">map</a> or open a saved conversation.</p>}
-      <p className="text-sm text-muted" role="status" aria-live="polite">{notice}</p>
-      {state==='unresolved'&&history&&<button type="button" className={button} onClick={()=>{
-        const controller=lifetime.current;if(!controller)return;
-        if(pendingDiscovery.current)void discoverPending(history.conversation.id,controller.signal);
-        else if(pending.current)void recover(history.conversation.id,pending.current,controller.signal);
-      }}>Check operation status</button>}
-      {history&&<form className="space-y-3 rounded-sm border border-rule p-5" onSubmit={event=>{event.preventDefault();void send();}}>
-        <label htmlFor="chat-question" className="text-sm font-medium">Your question about this place</label>
-        <textarea id="chat-question" className="block min-h-24 w-full resize-y bg-transparent text-[15px] outline-offset-4" value={question} maxLength={4000} rows={3}
-          disabled={state!=='idle'} onChange={e=>setQuestion(e.target.value)} aria-describedby="chat-cost"/>
-        <p id="chat-cost" className="text-xs leading-relaxed text-muted">1 credit per completed answer. Incomplete answers are refunded. Your question and relevant conversation context are sent to Amazon Bedrock when storytelling is enabled. Location is not included.</p>
-        <div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted">{balance} credits · {new TextEncoder().encode(question).length}/4000 input bytes</span>
-          <button className={button} type="submit" disabled={!question.trim()||new TextEncoder().encode(question).length>4000||state!=='idle'||balance<1}>{state==='sending'?'Receiving…':'Send question'}</button></div>
-      </form>}
+  return <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_240px] gap-5 compact:grid-cols-1 compact:grid-rows-[minmax(0,1fr)_auto]">
+    <div className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-rule bg-paper">
+      <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-rule px-5 compact:px-4">
+        <h2 className="truncate text-sm font-medium">{history?.conversation.title??'Tashkent city guide'}</h2>
+        <a href="/map" className="inline-flex min-h-11 shrink-0 items-center text-xs underline underline-offset-4">Open map</a>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 compact:px-2" tabIndex={0} aria-label="Conversation messages">
+        {state==='loading'&&<p role="status" className="text-sm text-muted">Opening your city guide…</p>}
+        {history&&<ChatView title={history.conversation.title} messages={history.messages} partial={partial} state={state}/>}
+      </div>
+      <div className="shrink-0 px-5 pb-4 compact:px-3">
+        {notice&&<p className="pb-3 text-sm text-muted" role="status" aria-live="polite">{notice}</p>}
+        {state==='unresolved'&&history&&<button type="button" className={`${button} mb-3`} onClick={()=>{
+          const controller=lifetime.current;if(!controller)return;
+          if(pendingDiscovery.current)void discoverPending(history.conversation.id,controller.signal);
+          else if(pending.current)void recover(history.conversation.id,pending.current,controller.signal);
+        }}>Check operation status</button>}
+        {history&&<form className="space-y-2" onSubmit={event=>{event.preventDefault();void send();}}>
+          <div className="flex items-end gap-2 rounded-2xl border border-rule bg-surface p-2 focus-within:border-ink">
+            <label htmlFor="chat-question" className="sr-only">Message your city guide</label>
+            <textarea id="chat-question" className="block max-h-40 min-h-12 w-full min-w-0 resize-y rounded-sm bg-transparent px-3 py-3 text-[15px] leading-6 outline-offset-0 placeholder:text-muted placeholder:opacity-100" placeholder="What would you like to discover?" value={question} maxLength={4000} rows={2}
+              disabled={state!=='idle'} onChange={event=>setQuestion(event.target.value)} aria-describedby="chat-cost"/>
+            <button className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-paper disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!question.trim()||new TextEncoder().encode(question).length>4000||state!=='idle'||balance<1}>{state==='sending'?'Receiving…':'Send'}</button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted">
+            <span>{balance} credits · 1 per completed answer</span>
+            <details><summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">Privacy & credits</summary><p id="chat-cost" className="pb-2 leading-relaxed">Incomplete answers are refunded. Your question and relevant conversation context are sent to Amazon Bedrock when storytelling is enabled. No location is included. {new TextEncoder().encode(question).length}/4000 input bytes.</p></details>
+          </div>
+        </form>}
+      </div>
     </div>
-    <aside className="space-y-4 border-t border-rule pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0" aria-label="Recent conversations">
-      <h2 className="text-sm font-medium">Recent conversations</h2>
-      <ul className="space-y-2">{recent.map(c=><li key={c.id}><a href={'/chat?conversation='+encodeURIComponent(c.id)} className="block min-h-11 break-words py-2 text-sm underline underline-offset-4">{c.title}</a></li>)}</ul>
-      <a className={`${button} inline-flex items-center`} href="/map">Explore places</a>
+    <aside className="min-h-0 min-w-0 overflow-y-auto py-2 compact:hidden" aria-label="Recent conversations">
+      <a href="/chat?new=1" className={`${button} mb-5 inline-flex items-center`}>New conversation</a>
+      <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">Your conversations</h2>
+      {recent.length===0&&<p className="text-sm text-muted">Your next discovery starts with a question.</p>}
+      <ul className="space-y-1">{recent.map(conversation=><li key={conversation.id}><a href={'/chat?conversation='+encodeURIComponent(conversation.id)} aria-current={history?.conversation.id===conversation.id?'page':undefined} className="block min-h-11 break-words rounded-sm px-3 py-3 text-sm hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium">{conversation.title}</a></li>)}</ul>
     </aside>
+    <details className="hidden compact:block"><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm">Your conversations</summary><a className={`${button} inline-flex items-center`} href="/chat?new=1">New conversation</a><ul>{recent.map(conversation=><li key={conversation.id}><a className="inline-flex min-h-11 items-center break-words py-2 text-sm underline" href={'/chat?conversation='+encodeURIComponent(conversation.id)}>{conversation.title}</a></li>)}</ul></details>
   </div>;
 }
