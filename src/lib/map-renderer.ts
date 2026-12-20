@@ -2,31 +2,38 @@ import type * as MapLibre from 'maplibre-gl';
 import type { MapCity, MapPoi } from './map-contract.ts';
 
 export const mapWorkerUrl = '/maplibre/maplibre-gl-worker-6.22.0.mjs';
-/** No provider has been approved. The allowlist is intentionally empty.
- * Add exact resource templates and CSP origins together after provider approval;
- * do not accept style URLs or tile endpoints from query strings/environment.
- */
-export const approvedTileResources: readonly string[] = Object.freeze([]);
-export function mapResourceRequest(url: string) {
-  if (!approvedTileResources.includes(url)) throw new Error('MAP_RESOURCE_NOT_APPROVED');
+export type MapProvider = 'disabled' | 'osm-standard';
+export function mapResourceRequest(url: string, provider: MapProvider = 'disabled') {
+  // Match raw bytes, not URL-normalized paths, credentials or default ports.
+  const tile = /^https:\/\/tile\.openstreetmap\.org\/(0|[1-9]\d?)\/(0|[1-9]\d*)\/(0|[1-9]\d*)\.png$/.exec(url);
+  if (provider !== 'osm-standard' || !tile) throw new Error('MAP_RESOURCE_NOT_APPROVED');
+  const z = Number(tile[1]), x = Number(tile[2]), y = Number(tile[3]);
+  if (z > 19 || x >= 2 ** z || y >= 2 ** z) throw new Error('MAP_RESOURCE_NOT_APPROVED');
+  // MapLibre's typed credential modes: same-origin omits cookies/auth for OSM.
+  // Leave browser cache/referrer/UA defaults intact; never append private data.
   return { url, credentials: 'same-origin' as const };
 }
 type Library = typeof MapLibre;
 type MountOptions = {
+  provider?: MapProvider;
   container: HTMLElement; city: MapCity; pois: MapPoi[]; onSelect: (id: string) => void; onError: () => void; canvasColor?: string;
   loadLibrary?: () => Promise<Library>; createButton?: () => HTMLButtonElement;
 };
-export async function mountMap({ container, city, pois, onSelect, onError, canvasColor = 'transparent',
+export async function mountMap({ container, city, pois, onSelect, onError, canvasColor = 'transparent', provider = 'disabled',
   loadLibrary = async () => await import('maplibre-gl'),
   createButton = () => document.createElement('button') }: MountOptions) {
   const library = await loadLibrary();
   library.setWorkerUrl(mapWorkerUrl);
   const map = new library.Map({
     container, center: [city.longitude, city.latitude], zoom: city.default_zoom,
-    minZoom: 0, maxZoom: 20, attributionControl: false,
+    minZoom: 0, maxZoom: 19, attributionControl: false,
+    refreshExpiredTiles: true, cancelPendingTileRequestsWhileZooming: true,
     collectResourceTiming: false, renderWorldCopies: false,
-    style: { version: 8, sources: {}, layers: [{ id: 'quiet-canvas', type: 'background', paint: { 'background-color': canvasColor || 'transparent' } }] },
-    transformRequest: mapResourceRequest,
+    style: { version: 8,
+      sources: provider === 'osm-standard' ? { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 0, maxzoom: 19 } } : {},
+      layers: [{ id: 'quiet-canvas', type: 'background', paint: { 'background-color': canvasColor || 'transparent' } },
+        ...(provider === 'osm-standard' ? [{ id: 'osm', type: 'raster' as const, source: 'osm' }] : [])] },
+    transformRequest: url => mapResourceRequest(url, provider),
   });
   const markers: MapLibre.Marker[] = [];
   try {

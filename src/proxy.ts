@@ -1,3 +1,4 @@
+import { mapProvider } from './server/map-provider.ts';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createDocumentHeaders, shouldApplyDocumentPolicy } from './server/security-policy.ts';
@@ -11,6 +12,7 @@ export function proxy(request: NextRequest) {
     request.headers,
     process.env.NODE_ENV === 'development',
     request.nextUrl.protocol === 'https:',
+    mapProvider(process.env.CITYLORE_MAP_PROVIDER) === 'osm-standard',
   );
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   for (const [key, value] of responseHeaders) response.headers.set(key, value);

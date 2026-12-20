@@ -10,7 +10,7 @@ const MapCanvas = dynamic(() => import('./map-canvas').then(module => module.Map
   ssr: false, loading: () => <p role="status" className="text-muted">Loading interactive map…</p>,
 });
 
-export function MapExplorer() {
+export function MapExplorer({ provider = 'disabled' }: { provider?: import('../lib/map-renderer').MapProvider }) {
   const { status, account } = useAccount();
   const identity = status === 'signed-in' ? account?.user.id ?? null : null;
   const { state, load, select } = useMapCatalog(identity);
@@ -20,10 +20,10 @@ export function MapExplorer() {
   if (status === 'loading') return <p role="status" className="text-muted">Checking access to places…</p>;
   if (!identity) return <div className="space-y-4"><p className="text-muted">Sign in to browse published places.</p><a className="inline-flex min-h-11 items-center rounded-sm border border-rule px-4 text-sm" href="/login">Sign in</a></div>;
   const city = state.catalog?.cities.find(item => item.id === state.city);
-  return <MapExplorerView state={state} locationStatus={locationStatus}
+  return <MapExplorerView provider={provider} state={state} locationStatus={locationStatus}
     onCity={id => { setLocationStatus('idle'); void load(id); }} onSelect={id => void select(id)}
     onRetry={() => void load(state.city ?? undefined)}
     onLocate={() => { if (mapHandle.current) mapHandle.current.locate(); else setLocationStatus('error'); }}
-    map={city && state.catalog && <MapCanvas key={`${identity}:${city.id}`} city={city} pois={state.catalog.pois} onSelect={select} mapHandle={mapHandle} onLocationStatus={setLocationStatus} />}
+    map={city && state.catalog && <MapCanvas provider={provider} key={`${identity}:${city.id}`} city={city} pois={state.catalog.pois} onSelect={select} mapHandle={mapHandle} onLocationStatus={setLocationStatus} />}
   />;
 }
