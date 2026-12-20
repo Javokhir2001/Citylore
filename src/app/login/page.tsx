@@ -8,7 +8,7 @@ export const metadata = { title: 'Sign in' };
 
 export default function Login() {
   return (
-    <section className="max-w-[680px]">
+    <section className="mx-auto w-full max-w-[448px] compact:mx-0 compact:max-w-[680px]">
       <PageHeading eyebrow="Your city is waiting" title="Let the city in." />
       {backendConfig() ? (
         <LoginForm />
