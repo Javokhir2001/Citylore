@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = path => readFile(new URL(`../../src/${path}`, import.meta.url), 'utf8');
+
+for (const route of ['page', 'profile/page', 'login/page', 'not-found']) {
+  test(`${route} centers its readable desktop content without centering text`, async () => {
+    const page = await source(`app/${route}.tsx`);
+    const section = page.match(/<section\s+className="([^"]+)"/s)?.[1];
+    assert.ok(section, 'route owns its composition rather than narrowing the global shell');
+    assert.match(section, /\bmx-auto\b/);
+    assert.match(section, /\bw-full\b/);
+    assert.match(section, /max-w-\[/);
+    assert.doesNotMatch(section, /text-center/);
+    assert.match(section, /compact:mx-0/, 'preserve the existing compact left edge');
+  });
+}
+
+test('desktop landing has an editorial composition and an honest guide introduction', async () => {
+  const page = await source('app/page.tsx');
+  assert.match(page, /grid-cols-2/);
+  assert.match(page, /compact:flex/);
+  assert.match(page, /Your personal city guide/);
+  assert.match(page, /compact:hidden/);
+  assert.match(page, /width=\{134\}/);
+  assert.match(page, /height=\{76\}/);
+});
+
+test('shell footer does not make stale blanket service availability claims', async () => {
+  const layout = await source('app/layout.tsx');
+  const footer = layout.match(/<footer[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer);
+  assert.doesNotMatch(footer, /services not connected/);
+});
+
+test('immersive routes retain their unrestricted workspace', async () => {
+  for (const route of ['map', 'chat']) {
+    const page = await source(`app/${route}/page.tsx`);
+    const classes = page.match(/data-immersive="[^"]+" className="([^"]+)"/)?.[1];
+    assert.ok(classes);
+    assert.doesNotMatch(classes, /max-w|mx-auto/);
+  }
+});

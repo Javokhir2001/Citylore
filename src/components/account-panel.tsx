@@ -22,7 +22,7 @@ export function AccountPanel() {
   const profile = account.profile;
   return <section aria-label="Your account" className="max-w-2xl space-y-8 text-[#181B19]">
     <div className="space-y-2">
-      <h2 className="text-xl font-medium">{profile?.display_name || 'Your account'}</h2>
+      <h2 className="break-words text-xl font-medium">{profile?.display_name || 'Your account'}</h2>
       <p className="break-words text-[15px] text-[#5D635E]">{account.user.email ?? 'No email available'}</p>
     </div>
     {profile ? <>

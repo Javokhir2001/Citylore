@@ -87,6 +87,13 @@ test('account setup does not invent a balance and real ledger labels are readabl
   assert.doesNotMatch(html, /Top up|Delete account/);
 });
 
+test('profile display names wrap even when one long unbroken word', () => {
+  const store = hook.createAccountStore(true);
+  const html = render(AccountPanel, { ...store.getSnapshot(), ...store, status: 'signed-in',
+    account: { ...session, profile: { credit_balance: 7, display_name: 'A'.repeat(180), language: 'en' } } });
+  assert.match(html, /<h2 class="[^"]*break-words/);
+});
+
 test('catalog renders canonical data and honest pending-map and empty states', () => {
   const store = hook.createAccountStore(true);
   const value = { ...store.getSnapshot(), ...store, status: 'signed-in', account: session, catalogStatus: 'ready',

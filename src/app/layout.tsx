@@ -46,9 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               className="pt-4 pb-6 text-[0.6875rem] text-muted
                 compact:pb-[calc(96px+env(safe-area-inset-bottom))]"
             >
-              {configured
-                ? 'Application preview · AI/map services not connected'
-                : 'Application preview · services not connected'}
+              CityLore · Application preview
             </footer>
           </div>
         </AccountProvider>
