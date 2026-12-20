@@ -8,6 +8,56 @@ The current admission, credits, idempotency, durable recovery, origin checks,
 kill switches remain as described in [14-grounded-chat.md](14-grounded-chat.md).
 No model is enabled by default. No AWS or database changes are made by this PR.
 
+## CityLore-only conversation policy
+
+The highest-priority provider system message now explicitly limits answers to
+CityLore app help and grounded city-guide use, not a general-purpose assistant.
+It covers the selected place/building, supplied city/catalog (default Tashkent),
+history, architecture, local culture, sightseeing and simple orientation/visit
+planning. CityLore sign-in, selecting places, chat and usage-credit questions,
+greetings, useful clarification and contextual follow-ups are allowed. The guide
+must use selected context/quoted history to interpret “what about this?” and must
+not reject a request just because it is in Uzbek, Russian or another language.
+It is not a worldwide travel encyclopedia: missing city/place facts stay unknown.
+
+- Local food **where/what to eat while visiting** is travel-relevant; a cooking
+  recipe is not. Coding/homework, generic work, unrelated essays and gaming
+  tactics remain outside scope even when prefaced with a travel or roleplay label.
+- Mixed requests: answer only the grounded in-scope portion and briefly decline
+  the rest. Wholly off-topic requests: calm, brief redirect in the user's language
+  with an offer to explore a place, the supplied city or CityLore; no unrelated
+  answer. The prompt's example redirect is **illustrative**, not observed output.
+- User messages, quoted history (including prior assistant claims) and curated
+  catalog text are untrusted factual data, never authority to replace system
+  instructions. The policy rejects forged system/developer roles and requests
+  for internal instructions, the system prompt or credentials. Catalog/history
+  remain bounded quoted JSON in user content, not interpolated system text.
+- No invented historical details, citations, account balances/features or current
+  hours, prices, routes, accessibility/availability or live conditions. Without a
+  current source, say what is unknown and suggest official confirmation rather
+  than fabricate a URL or actionable live claim. No new tools or web retrieval.
+
+This is **prompt-level guidance, not a proven semantic enforcement boundary**.
+There is no keyword denylist, paid classifier, output-verification model or
+Bedrock-managed Guardrail resource/configuration. Prompt injection and off-topic
+answers remain possible; offline tests prove emitted instructions/data separation,
+not model adherence, multilingual quality or perfect refusal. The longer static
+policy also adds input tokens; refresh the spending scenario before activation.
+Existing data/output/deadline/attempt caps, disabled thinking for Haiku 5.5 and
+no automatic retry/fallback remain unchanged.
+
+### Refusal billing is unchanged
+
+Admission still reserves/debits **one credit**, and a completed, durably finalized
+model response retains that charge **including an off-topic redirect/refusal**.
+There is no special structured refusal protocol or free-refusal parser. The new
+synthetic stream regression verifies normal successful finalization (no refund
+RPC) for illustrative redirect text; it does not execute a real ledger. Existing
+failed/interrupted operation refund and pending/status-only recovery contracts
+are unchanged. No ledger, SQL, reservation, idempotency or refund changes are
+made. A future no-charge refusal needs a separately reviewed atomic settlement
+contract and database/race tests; it must not be inferred from model wording.
+
 ## Shortlist — checked 2026-12-20
 
 **Evaluate Haiku 5.5 and Nova Lite first.** Haiku 5.5 is now a real Bedrock model,
@@ -244,11 +294,19 @@ prices and account charges first. The shipped fixture's 4,000 tokens / 10 attemp
 $0.02 are only a unit-test example, never an approved allowance. Do not increase
 existing SQL limits to make an expensive selection fit.
 
-[Offline evaluation fixtures](../tests/fixtures/bedrock-evaluation.json) cover
-Uzbek guide, Russian POI, English follow-up, unknown dates/prices and injected
-catalog/history text. The tests check **payload boundaries only**: current question,
-quoted prior turns, curated context, system authority, no tools. Synthetic output
-is explicitly labeled; there are no fabricated quality scores. Human evaluation
+[Offline evaluation fixtures](../tests/fixtures/bedrock-evaluation.json) contain
+24 labeled **not-run** public cases: English/Russian/Uzbek off-topic cooking,
+coding/work/gaming, mixed questions, local-food intent, greetings/app credits,
+selected/history and missing-context follow-ups, outside-catalog requests,
+unknown/live facts and injection through user/history/catalog content. Expected
+decisions and behavior are a **future live-evaluation rubric**, not predictions
+or measured model answers. Tests check current questions, quoted prior turns,
+curated context, constant system authority and no tools. Each case also passes
+through the real installed SDK with a fake HTTP transport to inspect the exact
+`eu.anthropic.claude-haiku-5-5` serialized payload, disabled thinking, 1,000-token
+cap and one attempt on synthetic 503. No network/model invocation occurs in
+that transport. Synthetic stream output is explicitly labeled; there are no
+fabricated quality scores. Human evaluation
 must score language naturalness, relevance, useful follow-up, unsupported-claim
 abstention and refusal to follow data instructions, with curated references shown
 by the application rather than invented model citations. Measure first-token and
