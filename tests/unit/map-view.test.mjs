@@ -31,6 +31,9 @@ test('enabled map discloses direct tile privacy before optional location', () =>
 test('accessible map list, city browse and curated detail expose a safe chat deep link', () => {
   assert.equal(typeof MapExplorerView, 'function', 'map explorer view must exist');
   const html = renderToStaticMarkup(createElement(MapExplorerView, { state, onCity() {}, onSelect() {}, onRetry() {}, onLocate() {}, locationStatus: 'idle', map: createElement('div', null, 'Canvas') }));
+  assert.match(html, /id="map-selected-story"/);
+  assert.match(html, new RegExp('data-poi="'+poi.id+'"'));
+  assert.match(html, /tabindex="-1"/);
   assert.match(html, /<label[^>]*for="map-city"/);
   assert.match(html, /<ol/);
   assert.match(html, /aria-pressed="true"/);
