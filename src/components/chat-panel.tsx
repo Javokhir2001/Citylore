@@ -13,6 +13,7 @@ const errors:Record<string,string>={AI_DISABLED:'AI storytelling is not enabled 
 export function ChatPanel({poiId,conversationId,fresh=false}:{poiId?:string;conversationId?:string;fresh?:boolean}){
   const account=useAccount();
   if(account.status==='loading')return <p role="status" className="text-muted">Checking your account…</p>;
+  if(account.status==='unconfigured')return <section className="space-y-3"><h2 className="text-xl font-medium">Storytelling is not connected</h2><p className="text-muted">No messages are sent and no credits are charged.</p></section>;
   if(account.status!=='signed-in')return <GuestChat intent={conversationId?'/chat?conversation='+conversationId:poiId?'/chat?poi='+poiId:fresh?'/chat?new=1':'/chat'}/>;
   if(!account.account?.profile)return <p className="text-muted">Complete <a href="/profile" className="underline">account setup</a> before starting a conversation.</p>;
   return <SessionChat key={`${account.account.user.id}:${conversationId??''}:${poiId??''}:${fresh}`} owner={account.account.user.id} balance={account.account.profile.credit_balance} refresh={account.refresh} fresh={fresh} {...(poiId?{poiId}:{})} {...(conversationId?{initialConversation:conversationId}:{})}/>;
