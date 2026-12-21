@@ -21,7 +21,7 @@ export function shouldApplyDocumentPolicy(pathname: string, headers: Headers) {
   return !/\.(?:svg|ico|png|jpe?g|gif|webp|avif|css|m?js|woff2?|ttf|eot)$/i.test(pathname);
 }
 
-export function createDocumentHeaders(incoming: Headers, isDevelopment: boolean, isHttps = true, osmEnabled = false) {
+export function createDocumentHeaders(incoming: Headers, isDevelopment: boolean, isHttps = true, osmEnabled: boolean | import('../lib/map-renderer').MapProvider = false) {
   const { nonce, contentSecurityPolicy } = createDocumentPolicy(isDevelopment, isHttps, osmEnabled);
   const requestHeaders = new Headers(incoming);
   requestHeaders.set('x-nonce', nonce);
@@ -36,7 +36,7 @@ export function createDocumentHeaders(incoming: Headers, isDevelopment: boolean,
   return { requestHeaders, responseHeaders };
 }
 
-export function createDocumentPolicy(isDevelopment: boolean, isHttps = true, osmEnabled = false) {
+export function createDocumentPolicy(isDevelopment: boolean, isHttps = true, osmEnabled: boolean | import('../lib/map-renderer').MapProvider = false) {
   // 256 bits from Web Crypto, never derived from client-controlled headers.
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
   const directives = [
@@ -46,7 +46,7 @@ export function createDocumentPolicy(isDevelopment: boolean, isHttps = true, osm
     "worker-src 'self'",
     // Raster refresh uses fetch for cache metadata, not an external <img>.
     // Apply consistently across app documents: client navigation retains CSP.
-    `connect-src 'self'${osmEnabled ? ' https://tile.openstreetmap.org' : ''}`,
+    `connect-src 'self'${osmEnabled === 'linen-vector' ? ' https://tiles.openfreemap.org' : osmEnabled === true || osmEnabled === 'osm-standard' ? ' https://tile.openstreetmap.org' : ''}`,
     "img-src 'self'",
     "font-src 'self'",
     "object-src 'none'",

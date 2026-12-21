@@ -28,6 +28,16 @@ test('enabled map discloses direct tile privacy before optional location', () =>
   assert.doesNotMatch(html,/stays on this page/);
 });
 
+test('vector privacy names the actual recipient and free no-SLA boundary', () => {
+  const html = renderToStaticMarkup(createElement(MapExplorerView, {state,provider:'linen-vector',onCity(){},onSelect(){},onRetry(){},onLocate(){},locationStatus:'idle',map:null}));
+  assert.match(html,/directly to OpenFreeMap/);
+  assert.match(html,/IP address and viewed area/);
+  assert.match(html,/Locate me shares the area around your location/);
+  assert.match(html,/https:\/\/openfreemap.org\/privacy\//);
+  assert.match(html,/free public service has no SLA/);
+  assert.doesNotMatch(html,/Map tiles are disabled/);
+});
+
 test('accessible map list, city browse and curated detail expose a safe chat deep link', () => {
   assert.equal(typeof MapExplorerView, 'function', 'map explorer view must exist');
   const html = renderToStaticMarkup(createElement(MapExplorerView, { state, onCity() {}, onSelect() {}, onRetry() {}, onLocate() {}, locationStatus: 'idle', map: createElement('div', null, 'Canvas') }));

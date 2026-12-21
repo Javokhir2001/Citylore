@@ -1,9 +1,24 @@
 import type * as MapLibre from 'maplibre-gl';
+import { linenMapStyle } from './linen-map-style.ts';
 import type { MapCity, MapPoi } from './map-contract.ts';
 
 export const mapWorkerUrl = '/maplibre/maplibre-gl-worker-6.22.0.mjs';
-export type MapProvider = 'disabled' | 'osm-standard';
+export type MapProvider = 'disabled' | 'osm-standard' | 'linen-vector';
 export function mapResourceRequest(url: string, provider: MapProvider = 'disabled') {
+  if (url.trim() !== url) throw new Error('MAP_RESOURCE_NOT_APPROVED');
+  if (provider === 'linen-vector') {
+    // Exact public service paths only. Weekly dataset names may rotate; styles,
+    // sprites, relief, credentials, query strings and normalized paths cannot pass.
+    const vector = /^https:\/\/tiles\.openfreemap\.org\/planet\/(\d{8}_\d{6}_pt)\/(0|[1-9]\d?)\/(0|[1-9]\d{0,4})\/(0|[1-9]\d{0,4})\.pbf$/.exec(url);
+    const glyph = /^https:\/\/tiles\.openfreemap\.org\/fonts\/(?:Noto Sans Regular|Noto%20Sans%20Regular)\/(0|[1-9]\d{0,6})-(0|[1-9]\d{0,6})\.pbf$/.exec(url);
+    const validVector = vector && Number(vector[2]) <= 14 && Number(vector[3]) < 2 ** Number(vector[2]) && Number(vector[4]) < 2 ** Number(vector[2]);
+    // MapLibre substitutes the fontstack with literal spaces before transformRequest;
+    // the browser encodes them on the wire. Accept only that exact canonical form
+    // (and its already-encoded equivalent), never arbitrary whitespace/path input.
+    const validGlyph = glyph && Number(glyph[1]) % 256 === 0 && Number(glyph[2]) === Number(glyph[1]) + 255 && Number(glyph[2]) <= 1114111;
+    if (url !== 'https://tiles.openfreemap.org/planet' && !validVector && !validGlyph) throw new Error('MAP_RESOURCE_NOT_APPROVED');
+    return { url, credentials: 'same-origin' as const };
+  }
   // Match raw bytes, not URL-normalized paths, credentials or default ports.
   const tile = /^https:\/\/tile\.openstreetmap\.org\/(0|[1-9]\d?)\/(0|[1-9]\d*)\/(0|[1-9]\d*)\.png$/.exec(url);
   if (provider !== 'osm-standard' || !tile) throw new Error('MAP_RESOURCE_NOT_APPROVED');
@@ -31,7 +46,7 @@ export async function mountMap({ container, city, pois, onSelect, onAnchor, onEr
     minZoom: 0, maxZoom: 19, attributionControl: false,
     refreshExpiredTiles: true, cancelPendingTileRequestsWhileZooming: true,
     collectResourceTiming: false, renderWorldCopies: false,
-    style: { version: 8,
+    style: provider === 'linen-vector' ? linenMapStyle() : { version: 8,
       sources: provider === 'osm-standard' ? { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, minzoom: 0, maxzoom: 19 } } : {},
       layers: [{ id: 'quiet-canvas', type: 'background', paint: { 'background-color': canvasColor || 'transparent' } },
         ...(provider === 'osm-standard' ? [{ id: 'osm', type: 'raster' as const, source: 'osm' }] : [])] },

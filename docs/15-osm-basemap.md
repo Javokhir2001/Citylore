@@ -9,6 +9,7 @@ and numbered markers remain independent of the optional basemap.
 The server reads `CITYLORE_MAP_PROVIDER` for document policy and `/map` rendering:
 
 - `osm-standard`: enables only `https://tile.openstreetmap.org/{z}/{x}/{y}.png`.
+- `linen-vector`: the separately reviewed [Linen & Sage vector provider](19-linen-vector-basemap.md), using OpenFreeMap instead of this raster service.
 - `disabled`, unset, or any other value: no tile source and self-only CSP.
 
 This is a server runtime variable, not a `NEXT_PUBLIC_*` build variable. Changing

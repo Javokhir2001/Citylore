@@ -12,7 +12,7 @@ export function proxy(request: NextRequest) {
     request.headers,
     process.env.NODE_ENV === 'development',
     request.nextUrl.protocol === 'https:',
-    mapProvider(process.env.CITYLORE_MAP_PROVIDER) === 'osm-standard',
+    mapProvider(process.env.CITYLORE_MAP_PROVIDER),
   );
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   for (const [key, value] of responseHeaders) response.headers.set(key, value);
