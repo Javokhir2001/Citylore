@@ -74,8 +74,8 @@ export function MapCanvas({ provider = 'disabled', city, pois, onSelect, selecte
   return <div className="relative min-w-0">
     <a href="#map-place-list" className="sr-only focus:not-sr-only focus:absolute focus:bottom-3 focus:left-3 focus:z-30 focus:inline-flex focus:min-h-11 focus:items-center focus:bg-paper focus:px-3 focus:text-sm focus:underline">Skip interactive map to places list</a>
     <div ref={container} role="region" aria-label={`Interactive map of ${city.name}. Use arrow keys to pan, plus and minus to zoom.`}
-      className={`citylore-map relative h-[calc(100dvh-170px)] min-h-[480px] w-full rounded-2xl border border-rule bg-surface compact:h-[58dvh] ${provider === 'osm-standard' ? 'compact:min-h-[480px]' : 'compact:min-h-[400px]'}`} />
-    {provider === 'osm-standard' && <MapAttribution />}
+      className={`citylore-map relative h-[calc(100dvh-170px)] min-h-[480px] w-full rounded-2xl border border-rule bg-surface compact:h-[58dvh] ${provider !== 'disabled' ? 'compact:min-h-[480px]' : 'compact:min-h-[400px]'}`} />
+    {provider !== 'disabled' && <MapAttribution provider={provider} />}
     {poi && anchor && <MapPlacePopup key={poi.id} poi={poi} detailStatus={selected === poi.id ? detailStatus : 'loading'} popupRef={popup}
       style={popupPosition(anchor, metrics.width, metrics.height, metrics.popupHeight, metrics.attributionHeight)}
       onClose={() => { onDismiss(); instance.current?.closePopup(true); }} onReadMore={onReadMore} />}
