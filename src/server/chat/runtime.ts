@@ -33,8 +33,12 @@ export function serverRpc(config:BackendConfig|null):Rpc {
 }
 export async function* bedrockStory(context:ChatContext,signal:AbortSignal,bedrock:BedrockRuntimeClient,model:string):AsyncGenerator<string>{
   const prompt=assembleChatContext(context);
+  // Claude 5 defaults to adaptive thinking; omission would silently add output
+  // charges. Pin the known Haiku 5.5 text path to disabled thinking / low effort.
+  const haiku55=/^(?:(?:eu|us|global)\.)?anthropic\.claude-haiku-5-5$/.test(model);
   const result=await bedrock.send(new ConverseStreamCommand({modelId:model,system:[{text:prompt.system}],messages:prompt.messages,
-    inferenceConfig:{maxTokens:1000,temperature:0.4}}),{abortSignal:signal});
+    inferenceConfig:haiku55?{maxTokens:1000}:{maxTokens:1000,temperature:0.4},
+    ...(haiku55?{additionalModelRequestFields:{thinking:{type:'disabled'},output_config:{effort:'low'}}}:{})}),{abortSignal:signal});
   if(!result.stream)throw new Error('PROVIDER_STREAM_FAILED');
   let stopped=false;
   for await(const event of result.stream){
