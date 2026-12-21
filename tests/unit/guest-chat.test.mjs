@@ -14,6 +14,28 @@ try {
  await writeFile(new URL('guest-chat.cjs',root),ts.transpileModule(source.replace("'../lib/sign-in-intent'","'../../../src/lib/sign-in-intent.ts'"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText);
  GuestChat=createRequire(import.meta.url)(new URL('guest-chat.cjs',root).pathname).GuestChat;
 }catch(e){if(e.code!=='ENOENT')throw e;}
+test('guest chat keeps detailed terms in a closed disclosure beside the sign-in action',()=>{
+ const html=renderToStaticMarkup(createElement(GuestChat,{intent:'/chat'}));
+ const details=html.match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
+ assert.ok(details,'sample and starter-credit details should be optional, not a wall of text');
+ assert.doesNotMatch(details,/<details[^>]*\bopen(?:=|\s|>)/);
+ assert.match(details,/granted once|once per/);
+ assert.match(details,/email verification/);
+ assert.match(details,/setup/);
+ assert.match(details,/does not create or save/);
+ assert.match(html,/Map browsing is free/);
+ assert.match(html,/Sign in to continue/);
+ assert.doesNotMatch(html.replace(details,''),/Starter credits are a finite allowance|granted once per|This sample does not create or save/);
+});
+
+test('guest-only route alignment groups its title with the preview without narrowing signed-in chat',async()=>{
+ const html=renderToStaticMarkup(createElement(GuestChat,{intent:'/chat'}));
+ assert.match(html,/data-guest-chat/);
+ const route=await readFile(new URL('../../src/app/chat/page.tsx',import.meta.url),'utf8');
+ assert.match(route,/has-\[\[data-guest-chat\]\]:max-w-\[760px\]/);
+ assert.match(route,/has-\[\[data-guest-chat\]\]:mx-auto/);
+});
+
 test('guest chat is a sourced labeled sample without composer, fake balance or live promise',()=>{
  assert.equal(typeof GuestChat,'function');
  const html=renderToStaticMarkup(createElement(GuestChat,{intent:'/chat?poi=8a9db2e0-2001-4a01-8a01-000000000001'}));
