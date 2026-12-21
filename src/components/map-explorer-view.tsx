@@ -33,9 +33,9 @@ export function MapExplorerView({ provider = 'disabled', state, map, locationSta
         <h2 className="text-sm font-medium">Places to discover</h2>
         {!catalog.pois.length ? <p className="text-muted">No published places in this city yet.</p> : <>
           <ol className="divide-y divide-rule border-y border-rule">
-            {catalog.pois.map((poi, index) => <li key={poi.id} className="py-2">
+            {catalog.pois.map(poi => <li key={poi.id} className="py-2">
               <button type="button" aria-pressed={state.selected === poi.id} onClick={() => onSelect(poi.id)} className="min-h-11 w-full space-y-1 rounded-sm p-3 text-left aria-pressed:bg-surface aria-pressed:font-semibold">
-                <span className="block break-words">{index + 1}. {poi.name}</span>
+                <span className="block break-words">{poi.name}</span>
                 {poi.name_local && <span className="block break-words text-sm text-muted">{poi.name_local}</span>}
                 <span className="block break-words text-sm font-normal text-muted">{poi.hook}</span>
               </button>

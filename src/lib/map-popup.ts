@@ -2,7 +2,7 @@ export function popupPosition(anchor: { x: number; y: number }, width: number, h
   const popupWidth = Math.min(300, width - 16);
   return {
     left: Math.max(8, Math.min(width - popupWidth - 8, anchor.x - popupWidth / 2)),
-    top: Math.max(attributionHeight + 8, Math.min(height - popupHeight - 8, anchor.y - popupHeight - 28)),
+    top: Math.max(attributionHeight + 8, Math.min(height - popupHeight - 8, anchor.y - popupHeight - 56)),
   };
 }
 

@@ -35,6 +35,7 @@ test('accessible map list, city browse and curated detail expose a safe chat dee
   assert.match(html, new RegExp('data-poi="'+poi.id+'"'));
   assert.match(html, /tabindex="-1"/);
   assert.match(html, /<label[^>]*for="map-city"/);
+  assert.match(html, /<span class="block break-words">&lt;Synthetic place&gt;<\/span>/);
   assert.match(html, /<ol/);
   assert.match(html, /aria-pressed="true"/);
   assert.match(html, /Ask about this place/);
