@@ -10,8 +10,11 @@ export function mapResourceRequest(url: string, provider: MapProvider = 'disable
     // Exact public service paths only. Weekly dataset names may rotate; styles,
     // sprites, relief, credentials, query strings and normalized paths cannot pass.
     const vector = /^https:\/\/tiles\.openfreemap\.org\/planet\/(\d{8}_\d{6}_pt)\/(0|[1-9]\d?)\/(0|[1-9]\d{0,4})\/(0|[1-9]\d{0,4})\.pbf$/.exec(url);
-    const glyph = /^https:\/\/tiles\.openfreemap\.org\/fonts\/Noto%20Sans%20Regular\/(0|[1-9]\d{0,6})-(0|[1-9]\d{0,6})\.pbf$/.exec(url);
+    const glyph = /^https:\/\/tiles\.openfreemap\.org\/fonts\/(?:Noto Sans Regular|Noto%20Sans%20Regular)\/(0|[1-9]\d{0,6})-(0|[1-9]\d{0,6})\.pbf$/.exec(url);
     const validVector = vector && Number(vector[2]) <= 14 && Number(vector[3]) < 2 ** Number(vector[2]) && Number(vector[4]) < 2 ** Number(vector[2]);
+    // MapLibre substitutes the fontstack with literal spaces before transformRequest;
+    // the browser encodes them on the wire. Accept only that exact canonical form
+    // (and its already-encoded equivalent), never arbitrary whitespace/path input.
     const validGlyph = glyph && Number(glyph[1]) % 256 === 0 && Number(glyph[2]) === Number(glyph[1]) + 255 && Number(glyph[2]) <= 1114111;
     if (url !== 'https://tiles.openfreemap.org/planet' && !validVector && !validGlyph) throw new Error('MAP_RESOURCE_NOT_APPROVED');
     return { url, credentials: 'same-origin' as const };

@@ -79,10 +79,12 @@ The renderer validates canonical raw URLs before parsing/normalization:
 - exact `https://tiles.openfreemap.org/planet` TileJSON;
 - `/planet/YYYYMMDD_HHMMSS_pt/{z}/{x}/{y}.pbf`, integer z 0–14 and bounded x/y;
 - `/fonts/Noto%20Sans%20Regular/{start}-{end}.pbf`, aligned 256-codepoint
-  ranges in 0–1114111, only the one used font stack.
+  ranges in 0–1114111, only the one used font stack. MapLibre passes the
+  fontstack with literal spaces before URL encoding; accept only that exact
+  canonical template and its encoded equivalent, not arbitrary whitespace.
 
 Styles, sprites, relief, other font stacks, alternate hosts/ports, credentials,
-queries, fragments, whitespace, traversal and noncanonical coordinates are
+queries, fragments, unapproved whitespace, traversal and noncanonical coordinates are
 rejected. No arbitrary URL setting is accepted. The allowlist checks initial
 requests; browser CSP also restricts redirects. There is no server tile proxy.
 `credentials: same-origin` omits application cookies/auth for the fixed external

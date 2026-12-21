@@ -11,7 +11,7 @@ test('Linen style satisfies the installed MapLibre style specification',()=>{
 });
 
 test('vector resources use only bounded canonical OpenFreeMap paths and isolated CSP', () => {
-  for (const url of ['https://tiles.openfreemap.org/planet', 'https://tiles.openfreemap.org/planet/20261214_190122_pt/14/9300/6120.pbf', 'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf', 'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/256-511.pbf', 'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/65536-65791.pbf']) {
+  for (const url of ['https://tiles.openfreemap.org/planet', 'https://tiles.openfreemap.org/planet/20261214_190122_pt/14/9300/6120.pbf', 'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf', 'https://tiles.openfreemap.org/fonts/Noto Sans Regular/256-511.pbf', 'https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/65536-65791.pbf']) {
     assert.deepEqual(mapResourceRequest(url, 'linen-vector'), {url,credentials:'same-origin'});
     assert.throws(()=>mapResourceRequest(url,'disabled'), /MAP_RESOURCE_NOT_APPROVED/);
     assert.throws(()=>mapResourceRequest(url,'osm-standard'), /MAP_RESOURCE_NOT_APPROVED/);
