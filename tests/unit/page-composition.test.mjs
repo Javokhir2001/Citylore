@@ -42,6 +42,10 @@ test('immersive routes retain their unrestricted workspace', async () => {
     const page = await source(`app/${route}/page.tsx`);
     const classes = page.match(/data-immersive="[^"]+" className="([^"]+)"/)?.[1];
     assert.ok(classes);
-    assert.doesNotMatch(classes, /max-w|mx-auto/);
+    const liveWorkspace = classes.split(/\s+/)
+      .filter(name => route === 'map' || !name.startsWith('has-[[data-guest-chat]]:'))
+      .join(' ');
+    assert.doesNotMatch(liveWorkspace, /max-w|mx-auto/,
+      'only the static guest preview may be bounded; live chat and map stay immersive');
   }
 });
