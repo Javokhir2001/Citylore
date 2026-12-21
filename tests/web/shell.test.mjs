@@ -33,7 +33,7 @@ test('landing matches the selected Quiet design', async () => {
   const html = await response.text();
 
   assert.match(html, /<h1[^>]*>\s*Look\s*<br\s*\/?>(?:\s*)closer\.\s*<\/h1>/s);
-  assert.match(html, /<img\b[^>]*src="\/illustrations\/houses\.svg"/);
+  assert.match(html, /<img\b[^>]*src="\/illustrations\/walking-guide-poster\.png"/);
   assert.match(html, /<img\b[^>]*src="\/brand\/mark\.svg"/);
   assert.match(html, /href="\/map"[^>]*>\s*Explore\s*</);
   for (const icon of ['map', 'chat', 'profile']) {
