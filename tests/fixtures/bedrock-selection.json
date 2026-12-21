@@ -1,0 +1,15 @@
+{
+  "selection": {
+    "app": "citylore-ai-stockholm",
+    "environment": "preview",
+    "region": "eu-north-1",
+    "model": "amazon.nova-lite-v1:0",
+    "account": "111122223333",
+    "destinationRegions": []
+  },
+  "budget": {
+    "inputTokensPerTurn": 4000,
+    "dailyAttempts": 10,
+    "maxDailyUsd": 0.02
+  }
+}
