@@ -7,42 +7,53 @@ export function WalkingGuide() {
   const [enabled, setEnabled] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [ready, setReady] = useState(false);
+  const playbackRequest = useRef(0);
+
+  function startPlayback() {
+    const element = video.current;
+    if (!element) return;
+    const request = ++playbackRequest.current;
+    // iPhone WebKit must receive play() in the tap handler, even before canplay.
+    // Assign the source synchronously for reduced-motion/cold-start playback.
+    element.muted = true;
+    if (!element.src) element.src = '/illustrations/walking-guide.mp4';
+    setEnabled(true);
+    setPlaying(true);
+    void element.play().catch(() => {
+      if (request === playbackRequest.current) setPlaying(false);
+    });
+  }
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const element = video.current;
-    setEnabled(!preference.matches);
-    setPlaying(!preference.matches);
+    if (!preference.matches) startPlayback();
     function onPreferenceChange(event: MediaQueryListEvent) {
       if (!event.matches) return;
+      ++playbackRequest.current;
       element?.pause();
+      element?.removeAttribute('src');
+      element?.load();
       setEnabled(false);
       setPlaying(false);
       setReady(false);
     }
     preference.addEventListener('change', onPreferenceChange);
     return () => {
+      ++playbackRequest.current;
       preference.removeEventListener('change', onPreferenceChange);
       element?.pause();
     };
   }, []);
 
-  useEffect(() => {
-    const element = video.current;
-    if (!element || !ready || !playing) {
-      element?.pause();
-      return;
-    }
-    let cancelled = false;
-    void element.play().catch(() => {
-      if (!cancelled) setPlaying(false);
-    });
-    return () => { cancelled = true; element.pause(); };
-  }, [ready, playing]);
-
   function toggle() {
-    setEnabled(true);
-    setPlaying(!playing);
+    if (playing) {
+      ++playbackRequest.current;
+      video.current?.pause();
+      setPlaying(false);
+    } else {
+      startPlayback();
+    }
   }
 
   return (
@@ -61,7 +72,8 @@ export function WalkingGuide() {
         <video
           ref={video}
           className={`absolute inset-0 h-full w-full ${ready ? 'opacity-100' : 'opacity-0'}`}
-          src={enabled ? '/illustrations/walking-guide.mp4' : undefined}
+          // Source is assigned by startPlayback, not by a later React commit.
+          // Reassigning src after a tap can abort WebKit's pending play request.
           poster="/illustrations/walking-guide-poster.png"
           width={960}
           height={480}
@@ -72,6 +84,8 @@ export function WalkingGuide() {
           aria-hidden="true"
           onCanPlay={() => { if (enabled) setReady(true); }}
           onError={() => {
+            ++playbackRequest.current;
+            video.current?.pause();
             setPlaying(false);
             setReady(false);
           }}
