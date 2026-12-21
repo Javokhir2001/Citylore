@@ -43,7 +43,7 @@ export function MapExplorerView({ provider = 'disabled', state, map, locationSta
           </ol>
         </>}
       </section>
-      <section aria-label="Selected place" aria-live="polite" className="min-w-0 space-y-4">
+      <section id="map-selected-story" data-poi={state.selected ?? undefined} tabIndex={-1} aria-label="Selected place" aria-live="polite" aria-busy={state.detailStatus === 'loading'} className="min-w-0 scroll-mt-6 space-y-4 rounded-sm focus-visible:outline-2 focus-visible:outline-ink">
         {state.detailStatus === 'idle' && <p className="text-muted">Select a marker or place to read its curated story.</p>}
         {state.detailStatus === 'loading' && <p role="status" className="text-muted">Loading this place…</p>}
         {state.detailStatus === 'error' && <><p role="status">This place could not be loaded. It may no longer be published.</p><button className={button} onClick={() => state.selected && onSelect(state.selected)}>Retry place</button></>}

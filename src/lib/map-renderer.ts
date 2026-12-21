@@ -14,12 +14,14 @@ export function mapResourceRequest(url: string, provider: MapProvider = 'disable
   return { url, credentials: 'same-origin' as const };
 }
 type Library = typeof MapLibre;
+export type MapAnchor = { id: string; x: number; y: number };
 type MountOptions = {
+  onAnchor?: (anchor: MapAnchor | null) => void;
   provider?: MapProvider;
   container: HTMLElement; city: MapCity; pois: MapPoi[]; onSelect: (id: string) => void; onError: () => void; canvasColor?: string;
   loadLibrary?: () => Promise<Library>; createButton?: () => HTMLButtonElement;
 };
-export async function mountMap({ container, city, pois, onSelect, onError, canvasColor = 'transparent', provider = 'disabled',
+export async function mountMap({ container, city, pois, onSelect, onAnchor, onError, canvasColor = 'transparent', provider = 'disabled',
   loadLibrary = async () => await import('maplibre-gl'),
   createButton = () => document.createElement('button') }: MountOptions) {
   const library = await loadLibrary();
@@ -36,16 +38,49 @@ export async function mountMap({ container, city, pois, onSelect, onError, canva
     transformRequest: url => mapResourceRequest(url, provider),
   });
   const markers: MapLibre.Marker[] = [];
+  const buttons = new Map<string, HTMLButtonElement>();
+  let selected: MapPoi | undefined;
+  function reportAnchor() {
+    if (!onAnchor || !selected) return;
+    const point = map.project([selected.longitude, selected.latitude]);
+    onAnchor({ id: selected.id, x: point.x, y: point.y });
+  }
+  function closePopup(restoreFocus = false) {
+    const previous = selected;
+    selected = undefined;
+    buttons.forEach(button => button.setAttribute('aria-pressed', 'false'));
+    onAnchor?.(null);
+    if (restoreFocus && previous) buttons.get(previous.id)?.focus({ preventScroll: true });
+  }
+  function select(id: string) {
+    const poi = pois.find(item => item.id === id);
+    if (!poi) return;
+    selected = poi;
+    buttons.forEach((button, key) => button.setAttribute('aria-pressed', String(key === id)));
+    if (onAnchor) {
+      // Make room above the marker without animated motion or changing zoom.
+      const height = map.getContainer().clientHeight;
+      map.jumpTo({ center: [poi.longitude, poi.latitude], padding: { top: Math.max(0, height - 96), bottom: 0, left: 0, right: 0 } });
+      reportAnchor();
+    }
+  }
   try {
     map.addControl(new library.NavigationControl({ showCompass: false }), 'top-right');
     map.on('error', onError);
+    if (onAnchor) {
+      map.on('move', reportAnchor);
+      map.on('resize', () => { if (selected) select(selected.id); });
+    }
     pois.forEach((poi, index) => {
       const button = createButton();
       button.type = 'button';
-      button.className = 'min-h-11 min-w-11 rounded-full border-2 border-ink bg-paper px-2 text-sm font-bold text-ink';
+      button.className = 'min-h-11 min-w-11 rounded-full border-2 border-ink bg-paper px-2 text-sm font-bold text-ink aria-pressed:bg-ink aria-pressed:text-paper aria-pressed:ring-4 aria-pressed:ring-paper';
       button.textContent = String(index + 1);
       button.setAttribute('aria-label', `Select ${poi.name}`);
-      button.addEventListener('click', () => onSelect(poi.id));
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-haspopup', 'dialog');
+      buttons.set(poi.id, button);
+      button.addEventListener('click', () => { select(poi.id); onSelect(poi.id); });
       const marker = new library.Marker({ element: button });
       markers.push(marker);
       marker.setLngLat([poi.longitude, poi.latitude]).addTo(map);
@@ -56,6 +91,7 @@ export async function mountMap({ container, city, pois, onSelect, onError, canva
     throw error;
   }
   return {
+    select, closePopup,
     center(longitude: number, latitude: number) {
       if (Number.isFinite(longitude) && Number.isFinite(latitude) && Math.abs(longitude) <= 180 && Math.abs(latitude) <= 90) {
         map.jumpTo({ center: [longitude, latitude], zoom: 14 });

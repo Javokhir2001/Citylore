@@ -10,8 +10,19 @@ defined in `migrations/20261219180000_seed_stockholm_catalog.sql`.
 ## Browse and privacy
 
 Choose a city, pan/zoom the canvas, then select a numbered marker or the equivalent
-keyboard-accessible list entry. The selected card shows the curated story and
-validated HTTPS source links, and links to `/chat?poi=<id>`. Text is rendered as
+keyboard-accessible list entry. Selection opens a small, non-modal preview anchored
+above the selected marker. Its title and short overview come immediately from the
+current catalog, while the full story loads separately. **Read more** reveals and
+focuses the matching full-story section (including the independently scrolling
+desktop detail panel), respecting reduced motion. A pending read is cancelled by
+another selection, a city/account change, or dismissing the preview. The close
+control and Escape return focus to the marker; all preview controls have at least
+44px targets. The selected marker remains visibly distinct. Popup bounds account
+for permanent attribution and map edges, including viewport resizing.
+
+**Chat about building** links to `/chat?poi=<id>` using the selected catalog UUID;
+chat still validates active/published context through its existing backend path.
+The full story retains curated source links and its own chat action. Text is rendered as
 text, not HTML/Markdown. Source URLs are navigation links only, never fetched by
 the server. Drafts, photo keys and arbitrary upstream fields are not forwarded.
 
