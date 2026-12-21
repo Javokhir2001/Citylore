@@ -3,12 +3,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAccount } from '../lib/hooks/use-account';
+import { safeReturnPath } from '../lib/sign-in-intent';
 
-const primary = 'min-h-[54px] w-full rounded-[5px] bg-[#181B19] px-5 py-3 text-sm font-medium text-[#FCFCFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#181B19] disabled:cursor-wait disabled:opacity-60';
-const secondary = 'min-h-11 rounded-[5px] px-2 py-2 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#181B19] disabled:opacity-60';
-const field = 'min-h-[54px] w-full rounded-[5px] border border-[#D9DCD6] bg-[#FCFCFA] px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#181B19]';
+const primary = 'scroll-mb-24 min-h-[54px] w-full rounded-[5px] bg-[#181B19] px-5 py-3 text-sm font-medium text-[#FCFCFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#181B19] disabled:cursor-wait disabled:opacity-60';
+const secondary = 'scroll-mb-24 min-h-11 rounded-[5px] px-2 py-2 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#181B19] disabled:opacity-60';
+const field = 'scroll-mb-24 min-h-[54px] w-full rounded-[5px] border border-[#D9DCD6] bg-[#FCFCFA] px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#181B19]';
 
-export function LoginForm() {
+export function LoginForm({ returnTo = '/map' }: { returnTo?: string }) {
+  const destination = safeReturnPath(returnTo);
   const account = useAccount();
   const router = useRouter();
   const id = useId();
@@ -19,8 +21,8 @@ export function LoginForm() {
   const locked = useRef(false);
   const busy = submitting || account.busy !== null;
   useEffect(() => {
-    if (account.status === 'signed-in' && account.account?.profile) router.replace('/map');
-  }, [account.status, account.account?.profile, router]);
+    if (account.status === 'signed-in' && account.account?.profile) router.replace(destination);
+  }, [account.status, account.account?.profile, router, destination]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +42,7 @@ export function LoginForm() {
   if (account.status === 'unconfigured') return <p className="text-[15px] leading-relaxed text-[#5D635E]">Sign-in is not connected yet. No account request has been made.</p>;
   if (account.status === 'loading') return <p role="status" className="text-[15px] text-[#5D635E]">Checking your session…</p>;
   if (account.status === 'signed-in') return <section aria-label="Account setup" className="max-w-md space-y-4 text-[#181B19]">
-    {account.account?.profile ? <p role="status">Opening your map…</p> : <>
+    {account.account?.profile ? <p role="status">Returning to your discovery…</p> : <>
       <h2 className="text-xl font-medium">Setup needed</h2>
       <p className="text-[15px] leading-relaxed text-[#5D635E]">You are signed in. Finish setting up your profile before exploring.</p>
       <p role="status" aria-live="polite">{account.error}</p>

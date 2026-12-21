@@ -23,6 +23,7 @@ async function compile(source, target) {
 await mkdir(root, { recursive: true });
 await writeFile(new URL('package.json', root), '{"type":"commonjs"}');
 await compile('lib/hooks/use-account.tsx', 'lib/hooks/use-account.js');
+await compile('lib/sign-in-intent.ts', 'lib/sign-in-intent.js');
 const hook = require(fileURLToPath(new URL('lib/hooks/use-account.js', root)));
 
 for (const name of ['login-form', 'account-panel', 'catalog-panel', 'account-control']) {

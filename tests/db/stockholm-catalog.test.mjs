@@ -58,7 +58,8 @@ test('Stockholm has six published, source-backed places available to authenticat
   assert.equal((await client.query("SELECT count(*)::int AS count FROM public.pois WHERE city_id = 'stockholm'")).rows[0].count, 6);
 }));
 
-test('Stockholm catalog stays hidden from anonymous readers', async () => withDatabase(async client => {
+test('Stockholm published map catalog is available to anonymous readers', async () => withDatabase(async client => {
   await client.query('SET ROLE anon');
-  await assert.rejects(client.query('SELECT * FROM public.map_cities()'), error => error.code === '42501');
+  assert.ok((await client.query('SELECT * FROM public.map_cities()')).rows.some(city=>city.id==='stockholm'));
+  assert.equal((await client.query("SELECT * FROM public.map_pois('stockholm')")).rowCount,6);
 }));

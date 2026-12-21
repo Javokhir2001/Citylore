@@ -37,9 +37,6 @@ export function MapExplorer({ provider = 'disabled' }: { provider?: import('../l
     if (state.detailStatus === 'ready' && state.detail?.id === id) revealStory(id);
     else if (state.detailStatus === 'error') { pendingStory.current = null; revealMapStory(document, id, true); mapHandle.current?.closePopup(); }
   }, [state.selected, state.detail, state.detailStatus]);
-  if (status === 'unconfigured') return <p className="text-muted">The place catalog is not connected yet. No sample places or map data are shown.</p>;
-  if (status === 'loading') return <p role="status" className="text-muted">Checking access to places…</p>;
-  if (!identity) return <div className="space-y-4"><p className="text-muted">Sign in to browse published places.</p><a className="inline-flex min-h-11 items-center rounded-sm border border-rule px-4 text-sm" href="/login">Sign in</a></div>;
   const city = state.catalog?.cities.find(item => item.id === state.city);
   return <MapExplorerView provider={provider} state={state} locationStatus={locationStatus}
     onCity={id => { setLocationStatus('idle'); void load(id); }} onSelect={id => { mapHandle.current?.select(id); void select(id); }}

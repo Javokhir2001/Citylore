@@ -23,6 +23,7 @@ The later community direction would let residents share moderated stories, local
 | [08-cost-ops.md](08-cost-ops.md) | Cost model (~$0.50/mo idle), budgets/alarms, observability, backup |
 | [13-interactive-map.md](13-interactive-map.md) | Implemented map canvas, published POI APIs, worker packaging and tile-provider activation boundary |
 | [14-grounded-chat.md](14-grounded-chat.md) | Implemented text-chat API, durable recovery, budget/credit gates and disabled-by-default activation |
+| [17-public-discovery.md](17-public-discovery.md) | Public read-only map, contextual sign-in, labeled guest sample and existing finite starter-credit contract |
 | [09-roadmap.md](09-roadmap.md) | Post-MVP phases: payments, native mobile, multi-city, Pulumi/Go return triggers |
 | [12-community-stories-plan.md](12-community-stories-plan.md) | Planned open contributions, moderated personal place stories, explicit content rights, optional author encounters and retained usage credits; no community functionality implemented yet |
 | [architecture.html](architecture.html) | The architecture drawn: system figure, recognition pipeline, AgentCore before/after. Repo hosts render HTML as source — download and open in a browser |

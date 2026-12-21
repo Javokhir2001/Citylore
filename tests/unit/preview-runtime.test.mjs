@@ -112,7 +112,7 @@ function fixture(configured) {
   return createServer((request, response) => {
     const pages = {
       '/': 'CityLore AI',
-      '/map': configured ? 'Checking access to places…' : 'Map connection pending',
+      '/map': configured ? 'Loading published places…' : 'Map connection pending',
       '/chat': configured ? 'Checking your account…' : 'Storytelling is not connected',
       '/profile': configured ? 'Loading your account…' : 'No account connected',
       '/login': configured ? 'Checking your session…' : 'Sign-in is not connected',
@@ -120,6 +120,11 @@ function fixture(configured) {
     if (request.url in pages) {
       response.writeHead(200, { 'content-type': 'text/html' });
       response.end(pages[request.url]);
+      return;
+    }
+    if (request.url === '/api/map' && configured) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ cities: [], pois: [] }));
       return;
     }
     if (request.url === '/api/session' || request.url === '/api/map') {

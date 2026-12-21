@@ -107,7 +107,7 @@ Logged so we don't re-litigate mid-sprint. Each has a home in `09-roadmap.md`.
 - Native mobile apps (React Native/Capacitor later; PWA now)
 - Turn-by-turn routing, offline maps, layover itinerary planning (the agentic feature)
 - Real payments (Stripe)
-- **Anonymous (no-login) map browsing** — a real product tradeoff (lower friction, better judge access) vs. deliberate `anon` RLS policies + an anonymous-abuse plan. Deferred; judges get a public landing page + demo credentials instead (demo-access requirements)
+- **Anonymous writes or private-data access** remain out of scope. Public read-only published map browsing is implemented; chat requires sign-in. See [the public discovery contract](17-public-discovery.md).
 - Community story submissions and associated place proposals: outside the current MVP, but now an explicit moderated follow-up in §3.1 and `12-community-stories-plan.md`. General social-network features and unrestricted messaging remain out of scope.
 - Multi-city management UI (data model supports `cityId` from day one; UI doesn't)
 - Push notifications / geofenced "you're near a story" alerts (killer feature — but native-adjacent; roadmap)

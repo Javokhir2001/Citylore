@@ -46,7 +46,7 @@ const routes = [
   ['/map', 'Explore', 'Map connection pending'],
   ['/chat', 'Your city guide', 'Storytelling is not connected'],
   ['/profile', 'Your CityLore.', 'No account connected'],
-  ['/login', 'Let the city in.', 'Sign-in is not connected'],
+  ['/login', 'Sign in', 'Sign-in is not connected'],
 ];
 
 for (const [path, title, state] of routes) {
@@ -67,7 +67,13 @@ for (const [path, title, state] of routes) {
     for (const route of ['/map', '/chat', '/profile']) {
       assert.ok(navigation.includes(`href="${route}"`));
     }
-    if (path === '/chat') assert.doesNotMatch(html, /<form\b/, 'unconfigured chat must not offer an active composer');
+    if (path === '/chat') {
+      assert.doesNotMatch(html, /<form\b|<textarea\b/, 'unconfigured chat must not offer an active composer');
+      const chat = html.match(/<main\b[^>]*>(.*?)<\/main>/s)?.[1];
+      assert.ok(chat, 'chat content must be inside main');
+      assert.doesNotMatch(chat, /Sample conversation|Sign in|20 starter credits|href="\/login/,
+        'unconfigured chat must not offer the configured guest sample, sign-in or starter-credit promise');
+    }
   });
 }
 test('immersive surfaces reserve safe-area space above compact fixed navigation',async()=>{

@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import test from 'node:test';import {readFile} from 'node:fs/promises';
+test('17 keeps existing canonical upload license and form coverage',async()=>{const p=await readFile(new URL('../../docs/12-community-stories-plan.md',import.meta.url),'utf8');assert.match(p,/canonical upload license/i);assert.doesNotMatch(p,/minimal upload license[^\n]*form coverage/i)});
