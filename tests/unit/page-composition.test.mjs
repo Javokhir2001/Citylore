@@ -23,8 +23,11 @@ test('desktop landing has an editorial composition and an honest guide introduct
   assert.match(page, /compact:flex/);
   assert.match(page, /Your personal city guide/);
   assert.match(page, /compact:hidden/);
-  assert.match(page, /width=\{134\}/);
-  assert.match(page, /height=\{76\}/);
+  assert.match(page, /<WalkingGuide\s*\/>/);
+  const illustration = await source('components/walking-guide.tsx');
+  assert.match(illustration, /width=\{960\}/);
+  assert.match(illustration, /height=\{480\}/);
+  assert.match(illustration, /max-w-\[320px\]/);
 });
 
 test('shell footer does not make stale blanket service availability claims', async () => {

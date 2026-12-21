@@ -54,7 +54,7 @@ creator payouts and booking/payment workflows are not implied by this direction.
 
 ### 4.0 Two public surfaces (no auth)
 
-- **Landing page** (root): static/SSR, crawlable, states the product with screenshots + demo video; the judged URL is never a login wall. Fast even when the backend sleeps.
+- **Landing page** (root): public SSR introduction with an original decorative walking-guide illustration. The silent looping MP4 has a static poster and a keyboard-accessible pause/play control; reduced motion starts static until explicit play. The illustration does not demonstrate live recognition, narration or AI output and makes no backend/inference request. A recorded product demo remains future scope.
 - **`/demo` guided tour:** the real UI, read-only — seeded map + a scripted golden-path walkthrough with recorded recognition/story examples, labeled as such. Doubles as the marketing page after the competition.
 
 Both serve evaluators and visitors (demo-access requirements) with **no metered inference per view** — demo media ships as static assets; map tiles on the demo page use a static snapshot image (not live tiles) so even tile usage stays flat.

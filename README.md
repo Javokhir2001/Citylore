@@ -30,7 +30,14 @@ The shell uses Tailwind utilities for layout, typography, responsive behavior an
 interaction states. `globals.css` contains theme tokens, the shared `compact`
 variant (up to and including 700px), and small base/accessibility rules—not a
 second component stylesheet. The selected Quiet style uses original SVG branding,
-system sans fonts and softly colored house illustrations.
+system sans fonts and softly colored house illustrations. The public homepage
+uses an original decorative walking-guide loop, not a recording of working camera
+recognition or a generated tour. Its same-origin, silent 12-second MP4 is 495,322
+bytes rather than the equivalent 5,409,759-byte GIF. A fixed 2:1 poster prevents
+layout shift and remains visible until the video can play. Reduced-motion visitors
+start with the static image and no video request until they choose Play animation;
+all visitors can pause/resume with a keyboard-accessible control. Changing the OS
+preference to reduced motion stops playback and restores the poster.
 
 ## Authentication and backend configuration
 
