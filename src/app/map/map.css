@@ -28,3 +28,34 @@
   outline: 3px solid var(--ink);
   outline-offset: -3px;
 }
+
+/* Illustration-only geometry: y=88/96 is the common ground anchor. */
+.citylore-map .citylore-landmark-marker {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.citylore-landmark-marker img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: 50% 91.666667%;
+}
+.citylore-landmark-marker[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  background: var(--paper);
+}
+.citylore-landmark-marker[aria-pressed='true'] img {
+  transform: scale(1.1);
+}
+.citylore-map .citylore-landmark-marker:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 6px;
+}

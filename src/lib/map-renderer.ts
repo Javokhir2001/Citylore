@@ -48,6 +48,7 @@ export async function mountMap({ container, city, pois, onSelect, onAnchor, onEr
   function closePopup(restoreFocus = false) {
     const previous = selected;
     selected = undefined;
+    if (previous && onAnchor) map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     buttons.forEach(button => button.setAttribute('aria-pressed', 'false'));
     onAnchor?.(null);
     if (restoreFocus && previous) buttons.get(previous.id)?.focus({ preventScroll: true });
@@ -71,17 +72,29 @@ export async function mountMap({ container, city, pois, onSelect, onAnchor, onEr
       map.on('move', reportAnchor);
       map.on('resize', () => { if (selected) select(selected.id); });
     }
-    pois.forEach((poi, index) => {
+    pois.forEach(poi => {
       const button = createButton();
       button.type = 'button';
-      button.className = 'min-h-11 min-w-11 rounded-full border-2 border-ink bg-paper px-2 text-sm font-bold text-ink aria-pressed:bg-ink aria-pressed:text-paper aria-pressed:ring-4 aria-pressed:ring-paper';
-      button.textContent = String(index + 1);
+      button.className = 'citylore-landmark-marker';
+      // Static client allowlist: catalog text never supplies markup or asset URLs.
+      const assets: Readonly<Record<string, string>> = {
+        '8a9db2e0-2001-4a01-8a01-000000000001': '/landmarks/amir-temur-square-small.svg',
+        '8a9db2e0-2001-4a01-8a01-000000000002': '/landmarks/tashkent-tv-tower-small.svg',
+      };
+      const image = button.ownerDocument.createElement('img');
+      image.src = (Object.hasOwn(assets, poi.id) ? assets[poi.id] : undefined) ?? '/landmarks/landmark-generic.svg';
+      image.alt = '';
+      image.width = 48;
+      image.height = 48;
+      image.draggable = false;
+      button.append(image);
+      button.title = poi.name;
       button.setAttribute('aria-label', `Select ${poi.name}`);
       button.setAttribute('aria-pressed', 'false');
       button.setAttribute('aria-haspopup', 'dialog');
       buttons.set(poi.id, button);
       button.addEventListener('click', () => { select(poi.id); onSelect(poi.id); });
-      const marker = new library.Marker({ element: button });
+      const marker = new library.Marker({ element: button, anchor: 'bottom', offset: [0, 4] });
       markers.push(marker);
       marker.setLngLat([poi.longitude, poi.latitude]).addTo(map);
     });

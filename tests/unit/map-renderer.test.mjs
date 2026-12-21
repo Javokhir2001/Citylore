@@ -21,7 +21,7 @@ test('map initialization failure removes partial markers and the constructed map
  let mapsRemoved=0,markersRemoved=0,created=0;
  const library={setWorkerUrl(){},Map:class{addControl(){}on(){}remove(){mapsRemoved++;}},NavigationControl:class{},
  Marker:class{setLngLat(){return this;}addTo(){if(++created===2)throw Error('marker failure');return this;}remove(){markersRemoved++;}}};
- await assert.rejects(feature.mountMap({container:{},city:{longitude:0,latitude:0,default_zoom:13},pois:[{id:'a',name:'A',longitude:0,latitude:0},{id:'b',name:'B',longitude:0,latitude:0}],onSelect(){},onError(){},loadLibrary:async()=>library,createButton:()=>({setAttribute(){},addEventListener(){}})}),/marker failure/);
+ await assert.rejects(feature.mountMap({container:{},city:{longitude:0,latitude:0,default_zoom:13},pois:[{id:'a',name:'A',longitude:0,latitude:0},{id:'b',name:'B',longitude:0,latitude:0}],onSelect(){},onError(){},loadLibrary:async()=>library,createButton:()=>({ownerDocument:{createElement:()=>({})},append(){},setAttribute(){},addEventListener(){}})}),/marker failure/);
  assert.equal(mapsRemoved,1);assert.equal(markersRemoved,2);
 });
 
@@ -39,7 +39,7 @@ test('map renderer lazily loads CSP worker, has no external style requests and k
   const map = await feature.mountMap({ container: {}, canvasColor: '', city: { longitude: 69.24, latitude: 41.3, default_zoom: 13 },
     pois: [{ id: 'poi-1', name: '<Unsafe markup>', longitude: 69.24, latitude: 41.3 }], onSelect: id => selected.push(id), onError() {},
     loadLibrary: async () => { imported++; return library; },
-    createButton: () => { const button = { setAttribute() {}, addEventListener(event, fn) { this[event] = fn; } }; buttons.push(button); return button; },
+    createButton: () => { const button = { ownerDocument:{createElement:()=>({})},append() {}, setAttribute() {}, addEventListener(event, fn) { this[event] = fn; } }; buttons.push(button); return button; },
   });
   assert.equal(imported, 1);
   assert.deepEqual(options.style.sources, {});
@@ -47,7 +47,7 @@ test('map renderer lazily loads CSP worker, has no external style requests and k
   assert.equal(options.collectResourceTiming, false);
   assert.throws(() => options.transformRequest('https://arbitrary.example.org/tile'));
   assert.equal(markers.length, 1);
-  assert.equal(buttons[0].textContent, '1');
+  assert.equal(buttons[0].textContent, undefined);
   buttons[0].click();
   assert.deepEqual(selected, ['poi-1']);
   map.remove();

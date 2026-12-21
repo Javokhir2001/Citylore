@@ -9,6 +9,10 @@ test('popup clamps away from map edges and permanent attribution',()=>{
   assert.ok(p.top>=140 && p.top+200<=480-8);
  }
 });
+test('popup leaves the entire selected 48px ground-anchored illustration visible',()=>{
+ const p=feature.popupPosition({x:180,y:432},358,480,200,100);
+ assert.ok(p.top+200<=432-54,'popup must clear the scaled artwork, not just a circular badge');
+});
 test('Read more focuses and reveals only the matching full story with reduced motion',()=>{
  assert.equal(typeof feature.revealMapStory,'function');
  const calls=[];const target={dataset:{poi:'correct'},focus:o=>calls.push(['focus',o]),scrollIntoView:o=>calls.push(['scroll',o])};
