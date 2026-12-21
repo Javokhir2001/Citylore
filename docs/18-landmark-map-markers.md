@@ -1,11 +1,11 @@
 # Landmark map marker style
 
-CityLore uses original, owner-approved Amir Temur V3 and TV Tower V2 illustrations. Master and small optical variants are supplied in `public/landmarks/`; use the small variants on the map. These are simplified interpretations, not official logos, traced photographs or measured architectural drawings.
+CityLore uses the owner-approved whole-reference Amir Temur V5 silhouette and unchanged TV Tower V2 illustration. Master and small optical variants are supplied in `public/landmarks/`; use the small variants on the map. Amir Temur V5 is a vector silhouette derived from an owner-supplied photographic reference, not an independently drawn interpretation or official logo. No photograph pixels are bundled. Earlier Amir Temur V3 master and small assets remain byte-for-byte available in `public/landmarks/v3/`.
 
 ## Drawing and interaction contract
 
 - Common 96×96 grid, ground baseline y=88, geographic anchor **(48,88)**. At 48 CSS pixels this is (24,44); a bottom-anchored 48px MapLibre target uses offset (0,4). Do not place the file’s bottom edge at the geographic point.
-- Visible artwork box and native button target: 48×48px. Round caps/joins, main contours about 1.8–2.4 master units. Small variants omit secondary details that merge at map size.
+- Visible artwork box and native button target: 48×48px. TV Tower uses round caps/joins and contours about 1.8–2.4 master units. Amir Temur V5 uses a single ink even-odd outline with actual negative spaces, no invented plinth or missing hoof, and the reference aspect ratio 493:513. Its small variant simplifies contour points without changing the framing (subject x≈9.559–86.441, y=8–88).
 - Quiet ink `#181B19`, canvas `#FCFCFA`, surface `#F0F1ED`. Terracotta `#E7A681` and sage `#91B7AE` are illustration fills only, not text or interaction-state colors.
 - Selection has an ink enclosure and 1.10× artwork scale around the ground anchor. Keyboard focus uses a separate outward ink outline; neither state relies on color alone. Native Enter/Space activates, Escape closes and restores marker focus.
 - Full place names remain in accessible button names, native titles, the places list and popup. The image inside the named control has empty alt text. Names never enter SVG or HTML markup.
@@ -15,9 +15,9 @@ CityLore uses original, owner-approved Amir Temur V3 and TV Tower V2 illustratio
 
 ## Illustration references
 
-Official tourism photographs were viewed for silhouette only and are not redistributed:
+The earlier V3 study and unchanged TV Tower illustration used the official tourism references below; those photographs are not redistributed. The canonical Amir Temur V5 instead follows the owner-supplied whole-reference silhouette, including the rider, headdress, cloak, raised arm, horse and visible leg openings. Its supplied outline ends at the photographed hoof boundary; no pedestal or unseen anatomy is invented.
 
-- [Amir Temur Square](https://uzbekistan.travel/en/o/sqvare-of-amir-temur/): upright rider, raised arm, shoulder cloak, right-facing horse and low stepped plinth.
+- [Amir Temur Square](https://uzbekistan.travel/en/o/sqvare-of-amir-temur/): earlier V3 study only, retained in the versioned archive.
 - [Tashkent TV tower](https://uzbekistan.travel/en/o/tashkent-tv-tower/): slender shaft, needle, unequal observation rings and three sweeping supports.
 
 ## Tower catalog provenance
