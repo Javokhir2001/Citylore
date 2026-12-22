@@ -10,7 +10,7 @@ const root = new URL('../../artifacts/component-tests/chat-panel-account/', impo
 await mkdir(root, {recursive:true});
 await writeFile(new URL('package.json',root), '{"type":"commonjs"}');
 for (const path of ['lib/hooks/use-account.tsx', 'lib/sign-in-intent.ts', 'lib/chat-client.ts',
-  'lib/chat-session.ts', 'lib/source-url.ts', 'components/guest-chat.tsx',
+  'lib/chat-session.ts', 'lib/chat-pricing.ts', 'lib/source-url.ts', 'components/guest-chat.tsx',
   'components/chat-view.tsx', 'components/chat-panel.tsx']) {
   const output = new URL(path.replace(/\.tsx?$/, '.js'),root);
   await mkdir(new URL('.',output),{recursive:true});

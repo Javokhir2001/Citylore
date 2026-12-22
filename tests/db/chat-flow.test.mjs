@@ -8,14 +8,14 @@ for(const general of [false,true])for(const failure of [false,true])test(`real d
  await owner(c);await c.query('SELECT public.create_chat_conversation($1,$2,$3)',['owner-a',general?null:poi,conv]);await c.query('RESET ROLE');await c.query('UPDATE app.ai_runtime_config SET disabled=false');await c.query('SET LOCAL ROLE service_role');
  let invocations=0;
  const rpc=async(name,args)=>{
-  const sql={admit_chat_turn:'SELECT public.admit_chat_turn($1,$2,$3,$4,$5) AS data',finalize_ai_operation:'SELECT * FROM public.finalize_ai_operation($1,$2,$3::jsonb)',refund_ai_operation:'SELECT * FROM public.refund_ai_operation($1)',chat_operation:'SELECT public.chat_operation($1,$2) AS data'}[name];
+  const sql={admit_priced_chat_turn:'SELECT public.admit_priced_chat_turn($1,$2,$3,$4,$5,$6,$7) AS data',finalize_priced_chat_turn:'SELECT * FROM public.finalize_priced_chat_turn($1,$2::jsonb)',finalize_ai_operation:'SELECT * FROM public.finalize_ai_operation($1,$2,$3::jsonb)',refund_ai_operation:'SELECT * FROM public.refund_ai_operation($1)',chat_operation:'SELECT public.chat_operation($1,$2) AS data'}[name];
   assert.ok(sql,'unexpected privileged RPC');
   const values=Object.values(args).map(v=>v&&typeof v==='object'?JSON.stringify(v):v);
-  const result=await c.query(sql,values);return name==='admit_chat_turn'||name==='chat_operation'?result.rows[0].data:result.rows;
+  const result=await c.query(sql,values);return name==='admit_priced_chat_turn'||name==='chat_operation'?result.rows[0].data:result.rows;
  };
  const deps={config:{url:'https://backend.example.test',publishableKey:'public',appOrigin:'https://app.example.test',secureCookies:true},authenticate:async()=>({user:{id:'owner-a'}}),rpc,
   providerConfigured:true,provider:async function*(){invocations++;yield 'A grounded answer';if(failure)throw Error('provider fixture failure');}};
- const request=()=>new Request('https://app.example.test/api/chat',{method:'POST',headers:{origin:'https://app.example.test','content-type':'application/json'},body:JSON.stringify({conversation_id:conv,key:'turn-route-0000001',question:'Why?'})});
+ const request=()=>new Request('https://app.example.test/api/chat',{method:'POST',headers:{origin:'https://app.example.test','content-type':'application/json'},body:JSON.stringify({conversation_id:conv,key:'turn-route-0000001',question:'Why?',max_answer_chars:1000,max_credits:3})});
  const body=await(await chatRequest(request(),'send',deps)).text();
  assert.match(body,new RegExp('"type":"'+(failure?'error':'done')+'"'));
  await(await chatRequest(request(),'send',deps)).text();assert.equal(invocations,1);

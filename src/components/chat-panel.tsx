@@ -6,10 +6,11 @@ import { GuestChat } from './guest-chat';
 import { readChatStream, recoverChatOperation } from '../lib/chat-client';
 import { initializeChatSession, recoverPendingChatTurn } from '../lib/chat-session';
 import { ChatView, type ChatMessage } from './chat-view';
+import { quoteChat, unicodeLength } from '../lib/chat-pricing';
 const button='min-h-11 rounded-sm border border-rule px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
 type Conversation={id:string;title:string;poi_id:string|null};
 type History={conversation:Conversation;messages:ChatMessage[];pending_key?:string|null};
-const errors:Record<string,string>={AI_DISABLED:'AI storytelling is not enabled yet. Your credits have not been charged.',INSUFFICIENT_CREDITS:'You do not have enough credits for another answer.',RATE_LIMITED:'Please wait before asking another question.',PROVIDER_BUDGET_EXHAUSTED:'Today’s storytelling allowance is used up. Your credits have not been charged.',POI_NOT_FOUND:'This place is no longer published.',CONVERSATION_NOT_FOUND:'This conversation is unavailable.',UNAUTHENTICATED:'Your session ended. Sign in again.',ACCOUNT_DELETING:'This account is being deleted.',TURN_PENDING:'Another answer is still being processed. Check its status before sending again.'};
+const errors:Record<string,string>={INVALID_INPUT:'Review your question and credit limit, then send again. Your credits have not been charged.',AI_DISABLED:'AI storytelling is not enabled yet. Your credits have not been charged.',INSUFFICIENT_CREDITS:'You do not have enough credits for another answer.',RATE_LIMITED:'Please wait before asking another question.',PROVIDER_BUDGET_EXHAUSTED:'Today’s storytelling allowance is used up. Your credits have not been charged.',POI_NOT_FOUND:'This place is no longer published.',CONVERSATION_NOT_FOUND:'This conversation is unavailable.',UNAUTHENTICATED:'Your session ended. Sign in again.',ACCOUNT_DELETING:'This account is being deleted.',TURN_PENDING:'Another answer is still being processed. Check its status before sending again.'};
 export function ChatPanel({poiId,conversationId,fresh=false}:{poiId?:string;conversationId?:string;fresh?:boolean}){
   const account=useAccount();
   if(account.status==='loading')return <p role="status" className="text-muted">Checking your account…</p>;
@@ -22,6 +23,13 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation,fresh}:{ow
   const [history,setHistory]=useState<History|null>(null);
   const [recent,setRecent]=useState<Conversation[]>([]);
   const [question,setQuestion]=useState('');
+  const [preferredAnswerLimit,setPreferredAnswerLimit]=useState(500);
+  let questionCharacters=0;
+  let validQuestion=true;
+  try{questionCharacters=unicodeLength(question);}catch{validQuestion=false;}
+  const inputBytes=new TextEncoder().encode(question).length;
+  const answerLimit=Math.min(preferredAnswerLimit,Math.max(1,Math.min(4000,balance*500-questionCharacters)));
+  const quote=validQuestion?quoteChat(question,answerLimit):null;
   const [partial,setPartial]=useState('');
   const [state,setState]=useState<'loading'|'idle'|'sending'|'recovering'|'unresolved'>('loading');
   const [notice,setNotice]=useState('');
@@ -49,7 +57,7 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation,fresh}:{ow
       if(operation.conversation_id!==id)throw Error('RECOVERY_REQUIRED');
       await load(id,signal);
       pending.current=null;try{sessionStorage.removeItem(marker(id));}catch{/* memory recovery still available */}
-      setState('idle');setNotice(operation.status==='succeeded'?'Answer saved.':'The answer did not complete. Its credit has been refunded; you may explicitly send a new question.');
+      setState('idle');setNotice(operation.status==='succeeded'?'Answer saved.':'The answer did not complete. Its reserved credits have been refunded; you may explicitly send a new question.');
       void refresh();
     }catch{
       if(signal.aborted)return;
@@ -103,12 +111,12 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation,fresh}:{ow
   },[]);
   async function send(){
     const controller=lifetime.current;
-    if(!history||!controller||controller.signal.aborted||state!=='idle'||pending.current||!question.trim())return;
+    if(!history||!controller||controller.signal.aborted||state!=='idle'||pending.current||!question.trim()||inputBytes>4000||!quote||balance<quote.maxCredits)return;
     const key=crypto.randomUUID();pending.current=key;setState('sending');setPartial('');setNotice('');
     try{sessionStorage.setItem(marker(history.conversation.id),key);}catch{/* current-tab recovery uses pending ref */}
     try{
       const response=await fetch('/api/chat',{method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
-        headers:{'content-type':'application/json'},body:JSON.stringify({conversation_id:history.conversation.id,key,question})});
+        headers:{'content-type':'application/json'},body:JSON.stringify({conversation_id:history.conversation.id,key,question,max_answer_chars:answerLimit,max_credits:quote.maxCredits})});
       controller.signal.throwIfAborted();
       if(!response.ok){
         const data=await response.json();controller.signal.throwIfAborted();
@@ -153,11 +161,17 @@ function SessionChat({owner,balance,refresh,poiId,initialConversation,fresh}:{ow
             <label htmlFor="chat-question" className="sr-only">Message your city guide</label>
             <textarea id="chat-question" className="block max-h-40 min-h-12 w-full min-w-0 resize-y rounded-sm bg-transparent px-3 py-3 text-[15px] leading-6 outline-offset-0 placeholder:text-muted placeholder:opacity-100" placeholder="What would you like to discover?" value={question} maxLength={4000} rows={2}
               disabled={state!=='idle'} onChange={event=>setQuestion(event.target.value)} aria-describedby="chat-cost"/>
-            <button className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-paper disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!question.trim()||new TextEncoder().encode(question).length>4000||state!=='idle'||balance<1}>{state==='sending'?'Receiving…':'Send'}</button>
+            <button className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-full bg-ink px-4 text-sm font-medium text-paper disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!question.trim()||inputBytes>4000||state!=='idle'||!quote||balance<quote.maxCredits}>{state==='sending'?'Receiving…':'Send'}</button>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted">
-            <span>{balance} credits · 1 per completed answer</span>
-            <details><summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">Privacy & credits</summary><p id="chat-cost" className="pb-2 leading-relaxed">Incomplete answers are refunded. Your question and relevant conversation context are sent to Amazon Bedrock when storytelling is enabled. No location is included. {new TextEncoder().encode(question).length}/4000 input bytes.</p></details>
+          <div className="space-y-2 text-xs text-muted">
+            <label htmlFor="chat-answer-limit" className="flex flex-wrap items-center gap-2">Maximum answer length
+              <select id="chat-answer-limit" className="min-h-11 rounded-sm border border-rule bg-paper px-2" value={answerLimit} disabled={state!=='idle'} onChange={event=>setPreferredAnswerLimit(Number(event.target.value))} aria-describedby="chat-cost">
+                {[...new Set([250,500,1000,2000,4000,answerLimit])].sort((a,b)=>a-b).map(limit=><option key={limit} value={limit}>{limit} characters</option>)}
+              </select>
+            </label>
+            <p>{balance} credits available. {quote&&<>Question: {quote.questionCharacters} characters · {quote.questionCredits} {quote.questionCredits===1?'credit':'credits'}. Maximum total: {quote.maxCredits} {quote.maxCredits===1?'credit':'credits'}.</>}</p>
+            <p id="chat-cost" className="leading-relaxed">1 credit per started 500 question + answer characters, minimum 1 credit. The maximum total is reserved before sending. Unused reservation is released. Incomplete answers are refunded. Your question and relevant conversation context are sent to Amazon Bedrock when storytelling is enabled. No location is included. {inputBytes}/4000 input bytes.</p>
+            {!validQuestion&&<p role="alert">Remove invalid Unicode characters before sending.</p>}
           </div>
         </form>}
       </div>

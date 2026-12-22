@@ -11,6 +11,16 @@ function fixture({replay=false,fail=false,settled='succeeded'}={}){
     admission:{...admission,replay},
   };
 }
+test('priced streaming caps Unicode answer before emission and settles the capped saved result',async()=>{
+ const calls=[];let aborted=false;
+ const provider=async function*(context,signal){try{yield '😀界яextra';}finally{aborted=signal.aborted;}};
+ const rpc=async(name,args)=>{calls.push([name,args]);return [{status:'succeeded',result_message_id:'saved',charged_credits:1}];};
+ const response=await chatStream({...admission,billing:{max_answer_chars:3,reserved_credits:1,question_characters:4}},'conversation',rpc,provider,new AbortController().signal).text();
+ assert.equal(calls[0][0],'finalize_priced_chat_turn');
+ assert.equal(calls[0][1].p_result_msg.content,'😀界я');
+ assert.equal(aborted,true);assert.doesNotMatch(response,/extra/);assert.match(response,/"type":"done"/);
+});
+
 test('stream persists before done and never reinvokes on replay',async()=>{
   for(const replay of [false,true]){
     const f=fixture({replay});const body=await chatStream(f.admission,'conversation',f.rpc,f.provider,new AbortController().signal).text();

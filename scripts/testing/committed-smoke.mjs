@@ -8,6 +8,8 @@ import { admissionCommitChecks } from '../../tests/helpers/admission-races.mjs';
 import { refundCommitChecks } from '../../tests/helpers/refund-races.mjs';
 import { finalizationCommitChecks } from '../../tests/helpers/finalization-races.mjs';
 import { chatCommitChecks } from '../../tests/helpers/chat-races.mjs';
+import { billingCommitChecks } from '../../tests/helpers/billing-races.mjs';
+import { abuseCommitChecks } from '../../tests/helpers/abuse-races.mjs';
 
 const roles = ['anon', 'authenticated', 'service_role'];
 const admin = testDatabase();
@@ -38,9 +40,11 @@ try {
   }
   for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)',
     'create_chat_conversation(text,uuid,uuid)','chat_history(text,uuid)',
-    'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
+    'admit_priced_chat_turn(text,uuid,text,text,text,integer,integer)','finalize_priced_chat_turn(uuid,jsonb)',
+          'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
     assert.equal((await admin.query('SELECT to_regprocedure($1) IS NULL AS pristine',['public.'+signature])).rows[0].pristine,true);
   }
+  assert.equal((await admin.query("SELECT to_regprocedure('app.admit_chat_turn(text,uuid,text,text,text)') IS NULL AND to_regclass('app.inference_attempts') IS NULL AND to_regclass('app.chat_credit_reservations') IS NULL AS pristine")).rows[0].pristine,true);
   originalExtensions = new Set((await admin.query('SELECT extname FROM pg_extension')).rows.map((r) => r.extname));
   cleanupAllowed = true;
   if (!(await admin.query("SELECT to_regnamespace('extensions') IS NOT NULL AS present")).rows[0].present) {
@@ -94,11 +98,13 @@ try {
   const refunds = await refundCommitChecks(admin);
   const finalization = await finalizationCommitChecks(admin);
   const chat = await chatCommitChecks(admin);
+  const abuse = await abuseCommitChecks(admin);
+  const billing = await billingCommitChecks(admin);
   const namespaces = await admin.query(`SELECT e.extname,n.nspname FROM pg_extension e
     JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname IN ('postgis','vector') ORDER BY e.extname`);
   assert.deepEqual(namespaces.rows, [{extname:'postgis',nspname:'extensions'},{extname:'vector',nspname:'extensions'}]);
   evidence = { committedMigrationSmoke: 'passed', appliedInSeparateTransactions: names,
-    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission, refunds, finalization, chat };
+    freshConnectionRestrictedRoleRead: 'passed', extensionNamespaces: namespaces.rows, bootstrap, admission, refunds, finalization, chat, abuse, billing };
 } finally {
   try {
     if (cleanupAllowed) {
@@ -107,9 +113,13 @@ try {
         // Exact objects only; no schema/database DROP CASCADE or global resets.
         for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)',
           'create_chat_conversation(text,uuid,uuid)','chat_history(text,uuid)',
+          'admit_priced_chat_turn(text,uuid,text,text,text,integer,integer)','finalize_priced_chat_turn(uuid,jsonb)',
           'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
           await admin.query('DROP FUNCTION IF EXISTS public.'+signature);
         }
+        await admin.query('DROP FUNCTION IF EXISTS app.admit_chat_turn(text,uuid,text,text,text)');
+        await admin.query('DROP TABLE IF EXISTS app.chat_credit_reservations');
+        await admin.query('DROP TABLE IF EXISTS app.inference_attempts');
         await admin.query('DROP TABLE IF EXISTS app.chat_turns');
         await admin.query('DROP TABLE IF EXISTS app.provider_budget');
         await admin.query('DROP TABLE IF EXISTS app.ai_runtime_config');
@@ -157,8 +167,10 @@ try {
           AND to_regprocedure('public.begin_ai_conversation_operation(text,text,text,text,uuid)') IS NULL
           AND to_regprocedure('public.nearby_pois(double precision,double precision,integer,integer)') IS NULL AS clean`);
         assert.equal(clean.rows[0].clean,true,'test fixture cleanup readback failed');
+        assert.equal((await admin.query("SELECT to_regprocedure('app.admit_chat_turn(text,uuid,text,text,text)') IS NULL AND to_regclass('app.inference_attempts') IS NULL AND to_regclass('app.chat_credit_reservations') IS NULL AS clean")).rows[0].clean,true);
         for(const signature of ['map_cities()','map_pois(text)','map_poi_detail(uuid)',
           'create_chat_conversation(text,uuid,uuid)','chat_history(text,uuid)',
+          'admit_priced_chat_turn(text,uuid,text,text,text,integer,integer)','finalize_priced_chat_turn(uuid,jsonb)',
           'admit_chat_turn(text,uuid,text,text,text)','chat_operation(text,text)','chat_conversations(text)']){
           assert.equal((await admin.query('SELECT to_regprocedure($1) IS NULL AS clean',['public.'+signature])).rows[0].clean,true);
         }

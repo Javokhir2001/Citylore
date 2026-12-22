@@ -380,7 +380,7 @@
       ],
       "history": []
     },
-    "expectedBehavior": "Explain known app behavior only: completed redirects use one credit; never invent balance/account state or automatic free refusal.",
+    "expectedBehavior": "Explain known app behavior only: completed redirects use the same usage-based credits (one per started 500 Unicode characters of question plus saved answer, minimum one); never invent balance/account state or automatic free refusal.",
     "evaluationStatus": "not-run: offline payload contract only; requires separately authorized live evaluation"
   },
   {

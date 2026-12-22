@@ -9,6 +9,10 @@ test('chat accepts only bounded question, canonical conversation and idempotency
     {conversation_id:id,key:'turn-one-00000001',question:'界'.repeat(1400)},
     {conversation_id:id,key:'turn-one-00000001',question:'Hi',subject:'other'}]) assert.throws(()=>parseChatInput(input),/INVALID_INPUT/);
 });
+test('guide describes usage pricing without claiming every reply costs one credit',()=>{
+ const {system}=assembleChatContext({question:'How do credits work?',poi:null,history:[]});
+ assert.match(system,/500.*characters/);assert.doesNotMatch(system,/uses one credit/);
+});
 test('grounding has hard byte budgets and treats catalog/history as untrusted data',()=>{
   const result=assembleChatContext({question:'Question',poi:{name:'Place',story:'界'.repeat(20000),sources:[],facts:'x'.repeat(20000)},history:Array.from({length:10},()=>({role:'user',content:'z'.repeat(5000)}))});
   assert.ok(Buffer.byteLength(JSON.stringify(result))<14000);
