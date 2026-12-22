@@ -46,17 +46,17 @@ policy also adds input tokens; refresh the spending scenario before activation.
 Existing data/output/deadline/attempt caps, disabled thinking for Haiku 5.5 and
 no automatic retry/fallback remain unchanged.
 
-### Refusal billing is unchanged
+### Refusal billing follows usage pricing
 
-Admission still reserves/debits **one credit**, and a completed, durably finalized
-model response retains that charge **including an off-topic redirect/refusal**.
-There is no special structured refusal protocol or free-refusal parser. The new
-synthetic stream regression verifies normal successful finalization (no refund
-RPC) for illustrative redirect text; it does not execute a real ledger. Existing
-failed/interrupted operation refund and pending/status-only recovery contracts
-are unchanged. No ledger, SQL, reservation, idempotency or refund changes are
-made. A future no-charge refusal needs a separately reviewed atomic settlement
-contract and database/race tests; it must not be inferred from model wording.
+Completed, durably finalized responses—including off-topic redirects—use the
+same [usage-based pricing](14-grounded-chat.md#usage-based-citylore-credits): one
+CityLore credit per started 500 Unicode characters of question plus saved answer,
+minimum one. The maximum is reserved before generation and unused credits are
+released atomically with durable success. There is no free-refusal parser or
+model-controlled billing decision. Failed/interrupted work refunds its full
+reservation through the existing recovery path; duplicate settlement/refund cannot
+return credits twice. Offline tests establish payload and accounting contracts,
+not live model adherence or AWS billing accuracy.
 
 ## Shortlist — checked 2026-12-20
 

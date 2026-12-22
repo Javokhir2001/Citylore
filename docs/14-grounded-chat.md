@@ -33,7 +33,10 @@ local tests use synthetic managed-auth/provider fixtures and real PostgreSQL.
   guarantee; concurrent first visits may still create distinct conversations.
 - `GET /api/conversations/history?conversation=<uuid>`: latest 100 messages,
   frozen curated source references and the current pending idempotency key.
-- `POST /api/chat`: `{conversation_id, key, question}`. Keys are 16–100 ASCII
+- `POST /api/chat`: `{conversation_id, key, question, max_answer_chars, max_credits}`.
+  The answer cap is an integer from 1 to 4,000 Unicode scalar values; the maximum
+  credit acknowledgement must exactly equal the server-computed quote. Missing
+  acknowledgements and forged/lower quotes are rejected before admission. Keys are 16–100 ASCII
   alphanumeric/underscore/hyphen characters. Questions are nonblank and at most
   4,000 UTF-8 bytes; the full JSON envelope is bounded at 8,192 bytes.
 - `GET /api/operations?key=<key>`: own state only, never inference. This is
@@ -80,6 +83,43 @@ refund independently. There is **no background
 sweeper**: abandoned operations are compensated when their owner returns and
 checks/re-admits. If recovery remains unavailable, sending is blocked and the UI
 offers a status-only check. Partial results arriving after a refund are discarded.
+
+## Usage-based CityLore credits
+
+Pricing v1 charges **one credit per started 500 Unicode scalar values** of the
+current question plus the durably saved answer combined (minimum one). Whitespace
+counts, emoji/combining sequences can contain multiple scalar values, and malformed
+surrogates are rejected. This is product pricing, **not Bedrock token metering**.
+Instructions, curated context and prior turns are not charged again to the user,
+though the provider can bill for processing them. Model output prices and language
+specific tokenization are not represented exactly by character pricing.
+
+Before Send, the composer shows question cost, selected answer-character limit,
+and maximum total charge. The BFF binds both acknowledgements into idempotency.
+`admit_priced_chat_turn` atomically enters the shared abuse gate, reserves the full
+maximum against the wallet and records `app.chat_credit_reservations`; insufficient
+funds roll back wallet, attempt reservation and durable user message together.
+`finalize_priced_chat_turn` atomically saves the answer and returns unused credits
+through the deterministic `SETTLEMENT#<operation>` ledger entry. The original debit
+continues to record the full reservation for refund integrity; net charge is that
+debit minus settlement, with actual charge recorded separately. Duplicate finalization
+or refund-after-success cannot release more credits. A failed/interrupted generation
+refunds the full reservation exactly once. Recovery/refund and settlement serialize
+on the same subject lock; a refund winner prevents late answer persistence.
+
+The stream caps the answer before emitting characters beyond the agreed limit and
+aborts generation at that boundary; the saved answer may end mid-sentence. Provider
+cancellation is best effort, not a guarantee of no additional AWS billing. Existing
+1,000-output-token, byte and deadline bounds remain; they can end generation before
+the selected character maximum. The unused reservation is released only after durable
+success, not merely after the last streamed chunk. Old pending operations retain
+their original refund contract; existing saved history/recovery remains available.
+
+The pricing rule applies to **all current accounts**, regardless of where credits
+came from. This change does not implement payments, a paid entitlement, or a paid
+bypass of the demo inference allowance. That requires a separate server-verified
+payment/allowance integration; a browser `paid` flag is never trusted. Keep the
+existing global safety controls active until that integration is reviewed.
 
 ## Retention and deletion constraints
 
