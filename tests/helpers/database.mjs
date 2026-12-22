@@ -37,7 +37,7 @@ export function databaseSuite({ seedCatalog = false } = {}) {
       await client.query('CHECKPOINT');
     } finally { await client.end(); }
   });
-  return async function withDatabase(run) {
+  return async function withDatabase(run,{beforeMigration}={}) {
     const client = testDatabase();
     try {
       await client.connect();
@@ -53,6 +53,7 @@ export function databaseSuite({ seedCatalog = false } = {}) {
       assert.ok(names.length,'canonical migrations must exist');
       for (const name of names) {
         assert.match(name,/^\d{14}_[a-z0-9_]+\.sql$/);
+        if(beforeMigration)await beforeMigration(client,name);
         await client.query(await readFile(new URL(name,directory),'utf8'));
       }
       if (seedCatalog) await client.query(await readFile(new URL('../fixtures/catalog.sql',import.meta.url),'utf8'));

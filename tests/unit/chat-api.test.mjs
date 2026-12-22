@@ -36,6 +36,17 @@ test('chat fails closed without backend/session/provider and never exposes excep
  const response=await chatRequest(request(input),'send',{...f.dependencies,rpc:async()=>{throw Error('PRIVATE SQL');}});
  assert.equal(response.status,503);assert.doesNotMatch(await response.text(),/PRIVATE SQL/);
 });
+test('admission denials never invoke Bedrock and rate limits carry bounded retry guidance',async()=>{
+ for(const [code,status] of [['RATE_LIMITED',429],['PROVIDER_BUDGET_EXHAUSTED',503],['PRIVATE DATABASE FAILURE',503]]){
+  const f=fixture();let invocations=0;
+  const response=await chatRequest(request(input),'send',{...f.dependencies,
+   rpc:async()=>{throw Error(code);},provider:async function*(){invocations++;yield 'must not run';}});
+  assert.equal(response.status,status);assert.equal(invocations,0);
+  assert.equal((await response.json()).error.code,code==='PRIVATE DATABASE FAILURE'?'BACKEND_UNAVAILABLE':code);
+  if(status===429)assert.equal(response.headers.get('retry-after'),'60');
+ }
+});
+
 test('conversation creation permits omitted or null POI but rejects invalid and foreign fields',async()=>{
  for(const body of [{id},{id,poi_id:null},{id,poi_id:id}]){
   const f=fixture();const response=await chatRequest(request(body),'create',f.dependencies);

@@ -10,7 +10,7 @@ type Dependencies = {config:BackendConfig|null;authenticate:(request:Request,con
 const headers={'cache-control':'private, no-store',vary:'Cookie'};
 const statusCodes:Record<string,number>={INVALID_INPUT:400,UNAUTHENTICATED:401,FORBIDDEN:403,CONVERSATION_NOT_FOUND:404,POI_NOT_FOUND:404,OPERATION_NOT_FOUND:404,
   ACCOUNT_DELETING:409,IDEMPOTENCY_KEY_REUSED:409,TURN_PENDING:409,INSUFFICIENT_CREDITS:402,RATE_LIMITED:429,AI_DISABLED:503,PROVIDER_BUDGET_EXHAUSTED:503};
-function error(code:string,status=statusCodes[code]??503){return Response.json({error:{code}},{status,headers});}
+function error(code:string,status=statusCodes[code]??503){return Response.json({error:{code}},{status,headers:{...headers,...(status===429?{'retry-after':'60'}:{})}});}
 async function defaults():Promise<Dependencies>{
   const config=backendConfig();
   const runtime=await import('./runtime.ts');

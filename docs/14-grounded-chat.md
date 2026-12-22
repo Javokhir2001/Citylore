@@ -105,8 +105,43 @@ Both gates default closed:
    There is no guessed default model or automatic model subscription.
 2. The database singleton `app.ai_runtime_config` starts with `disabled=true`.
    An operator can flip it at runtime without redeployment. Its daily allowance
-   is at most 2,000 units and attempted operations are limited to six per owner
-   per minute by default (failed/refunded operations still count).
+   is at most **100 attempts per UTC day**, with at most six attempted
+   operations per owner per rolling minute (failed/refunded operations count).
+
+The launch admission gate additionally enforces **1,000 total reserved attempts**
+across all retained daily budget rows, **10 new attempts per rolling minute**
+globally, **one unexpired pending turn per owner** across conversations and
+**five globally**. A transaction-level lock on the runtime singleton serializes
+these checks and the canonical debit/reservation transaction across instances;
+there is no process-local counter or IP-header trust dependency. Matching replays
+still undergo canonical ownership/fingerprint validation and consume no new slot.
+The underlying admission RPC is private and has no client/service-role EXECUTE
+permission; only the outer service-role RPC can enter it.
+
+`app.inference_attempts` records only opaque operation IDs and admission/lease
+instants, without prompts or owner identifiers. It deliberately has no cascading
+foreign key: deletion of application history cannot erase the global minute
+counter or prematurely free an unexpired global slot. Completed/refunded work
+frees its pending slot, not its minute/daily/total reservation. Missing protection
+state or database errors stop admission before inference. Burst/concurrency
+denials return `RATE_LIMITED` (HTTP 429, `Retry-After: 60`); exhausted daily/total
+allowance returns `PROVIDER_BUDGET_EXHAUSTED` (HTTP 503).
+
+Concurrency is a **database admission lease**, not a guarantee that AWS stops
+processing a canceled request. Leases expire after 45 seconds; the application
+aborts generation after 25 seconds. Process suspension, network delays and
+provider-side cancellation behavior can outlive local deadlines. Daily/total
+reserved-attempt ceilings remain the cost boundary even in those cases. These
+controls do not bound hosting, database, authentication-email or network costs
+from abusive traffic; edge filtering is a separate defense.
+
+Retain **all** `app.provider_budget` rows: their sum is the non-resetting launch
+allowance. Do not prune/reset them or lower their counters during normal cleanup.
+Existing reservations before this migration count toward the total; if already
+exhausted, new inference remains stopped. Increasing the launch allowance requires
+an explicitly reviewed change, not an automatic daily refill. Attempt history also
+has no automatic retention job; any future cleanup must preserve the full rolling
+minute and all unexpired leases.
 
 Provider-budget days use UTC and independent users contend on an atomic daily
 counter. A reserved unit remains consumed even after a user-credit refund, and
